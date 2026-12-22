@@ -1,30 +1,28 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { JetBrains_Mono } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import './globals.css';
-import { BootSequence } from '@/components/boot-sequence';
-import { EffectsToggle } from '@/components/effects-toggle';
 import { NavLink } from '@/components/nav-link';
+import { ThemeToggle } from '@/components/theme-toggle';
 
-// Una sola cara, monoespaciada, para toda la interfaz: es una consola de
-// monitorización, no un dashboard con una tipografía de exposición aparte.
-// next/font la auto-hospeda en el build, sin peticiones a Google en runtime.
-const jetbrainsMono = JetBrains_Mono({
+// Una sola familia con eje de anchura: expandida para titulares, normal para
+// texto y estrecha para etiquetas de gráfica. next/font la auto-hospeda.
+const archivo = Archivo({
   subsets: ['latin'],
-  variable: '--font-jetbrains-mono',
+  axes: ['wdth'],
+  variable: '--font-archivo',
   display: 'swap',
 });
 
-// URL de producción actual, necesaria para que Next.js resuelva las URLs
-// absolutas de las imágenes Open Graph/Twitter. Si el dominio cambia, se
-// actualiza aquí.
-const SITE_URL = 'https://netpulse-web-tan.vercel.app';
+const REPO_URL = 'https://github.com/pablo-redondo/netpulse';
+// Next la necesita para dar URLs absolutas a las imágenes de compartir.
+const SITE_URL = 'https://netpulse.pablo-redondo-costas.workers.dev';
 const DESCRIPTION =
-  'Monitorización de red e infraestructura en tiempo real: HTTP, DNS, TCP, TLS y NTP, con incidentes, alertas y una vista de topología.';
+  'Monitor de red que sondea 21 servicios públicos por HTTP, DNS, TCP, TLS y NTP y dibuja su latencia y sus caídas.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'NetPulse',
+  title: { default: 'NetPulse', template: '%s · NetPulse' },
   description: DESCRIPTION,
   openGraph: {
     title: 'NetPulse',
@@ -33,101 +31,55 @@ export const metadata: Metadata = {
     type: 'website',
     locale: 'es_ES',
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'NetPulse',
-    description: DESCRIPTION,
-  },
+  twitter: { card: 'summary_large_image', title: 'NetPulse', description: DESCRIPTION },
 };
 
-// Aplica la preferencia de efectos antes del primer paint, para que no haya
-// un parpadeo del barrido de radar en quien lo tiene desactivado.
-const FX_INIT = `
-try {
-  var f = localStorage.getItem('netpulse-fx');
-  if (f === 'off') document.documentElement.dataset.fx = 'off';
-} catch (e) {}
-`;
+export const viewport: Viewport = { themeColor: '#2230f0' };
 
-const NAV = [
-  { href: '/', label: 'dashboard' },
-  { href: '/topology', label: 'topología' },
-  { href: '/status', label: 'estado' },
-];
+const THEME_INIT = `try{var t=localStorage.getItem('netpulse-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
-  // suppressHydrationWarning: el script inline escribe data-fx antes de
-  // hidratar, asi que ese atributo diverge a proposito del HTML servido.
+  // suppressHydrationWarning: el script escribe data-theme antes de hidratar.
   return (
-    <html
-      lang="es"
-      className={`${jetbrainsMono.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="es" className={archivo.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: FX_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
       </head>
-      <body className="flex min-h-full flex-col">
-        <BootSequence />
-
-        {/* Fondo fijo, detrás de todo: rejilla de diagrama de red + un
-            barrido de radar muy lento. */}
-        <div className="net-field" aria-hidden />
-
-        <header className="sticky top-0 z-40 border-b border-hairline bg-surface-2 shadow-[var(--shadow-panel)]">
-          <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 sm:px-6">
-            <span className="term-dots" aria-hidden>
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="tabular hidden text-xs text-text-muted sm:inline">
-              ~/netpulse/panel
-            </span>
-          </div>
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-hairline px-4 py-3 sm:px-6">
-            <Link href="/" className="group flex items-center gap-2.5">
-              {/* Punto de "señal viva": el pulso es decorativo y se detiene
-                  con prefers-reduced-motion o con los efectos apagados. */}
-              <span className="relative flex h-2.5 w-2.5 items-center justify-center">
-                <span
-                  aria-hidden
-                  className="pulse-ring absolute h-2.5 w-2.5 rounded-full"
-                  style={{ background: 'var(--accent)' }}
-                />
-                <span
-                  aria-hidden
-                  className="relative h-2.5 w-2.5 rounded-full"
-                  style={{ background: 'var(--accent)', boxShadow: '0 0 10px var(--accent)' }}
-                />
-              </span>
-              <span className="text-gradient glow text-base font-bold tracking-tight">
-                NetPulse
-              </span>
-              <span className="hidden text-xs text-text-muted sm:inline">
-                {'// monitor de red en tiempo real'}
-              </span>
+      <body>
+        <a href="#contenido" className="skip-link">
+          Saltar al contenido
+        </a>
+        <header className="site-header">
+          <div className="wrap">
+            <Link href="/" className="wordmark" aria-label="NetPulse, inicio">
+              <svg viewBox="0 0 34 24" aria-hidden>
+                <path d="M1 9h7c3 0 3-7 6-7s3 7 6 7h13" />
+                <path d="M1 16h11c3 0 3-8 6-8s3 8 6 8h9" />
+                <path d="M1 23h5c3 0 3-6 6-6s3 6 6 6h15" />
+              </svg>
+              NetPulse
             </Link>
-
-            <div className="flex items-center gap-4">
-              <nav className="flex items-center gap-1">
-                {NAV.map((item) => (
-                  <NavLink key={item.href} href={item.href} label={item.label} />
-                ))}
-              </nav>
-              <EffectsToggle />
-            </div>
+            <nav className="site-nav" aria-label="Principal">
+              <NavLink href="/" label="Panel" />
+              <NavLink href="/topology" label="Topología" />
+              <NavLink href="/status" label="Estado" />
+            </nav>
+            <ThemeToggle />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+        <main id="contenido">{children}</main>
 
-        <footer className="px-4 pb-6 sm:px-6">
-          <div className="panel mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-xs text-text-muted">
-            <span>
-              <span className="text-accent">$</span> probing http·dns·tcp·tls·ntp every 5min
-            </span>
-            <span>NestJS + Prisma + PostgreSQL · Next.js</span>
+        <footer className="site-footer">
+          <div className="wrap">
+            <p>
+              Los servicios monitorizados son públicos y ajenos a este proyecto. NetPulse los
+              sondea cada cinco minutos, sin escaneos ni carga.
+            </p>
+            <p>
+              Hecho por Pablo Redondo con NestJS, PostgreSQL y Next.js.{' '}
+              <a href={REPO_URL}>Código en GitHub</a>
+            </p>
           </div>
         </footer>
       </body>

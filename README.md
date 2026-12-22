@@ -123,8 +123,8 @@ otras empresas, y ponerse a escanear infraestructura ajena no es algo que se
 haga.
 
 Lo que sí es real en ese diagrama es el estado de cada nodo, que sale de las
-comprobaciones que el scheduler ha hecho de verdad. El color de cada segmento
-es el peor estado de los servicios que contiene.
+comprobaciones que el scheduler ha hecho de verdad. Si una estación
+está caída o inestable, se marca con su color y su símbolo.
 
 La vista está ahí porque agrupar servicios por segmento y ver de un vistazo qué
 parte de la red está tocada es una forma útil de mirar un panel, y porque quería
@@ -289,56 +289,56 @@ endpoint **no acepta datos del cliente**: siembra el catálogo fijo de
 
 ## Sobre el panel
 
-El panel tiene cuatro pantallas: el listado de servicios agrupados por
-segmento, el detalle de un servicio con su gráfica de latencia y sus
-incidentes, la topología, y una página de estado pública (`/status`) pensada
-para compartir sin dar acceso al resto del panel —solo el estado agregado, el
-listado de servicios y el feed de incidentes recientes.
+El panel tiene cuatro pantallas: el listado de servicios, el detalle de cada
+uno, la topología y una página de estado (`/status`) pensada para compartir,
+que tiñe la cabecera de azul, amarillo o coral según cómo estén las cosas.
 
-La pantalla de detalle tiene un botón "Exportar CSV" que descarga el
-histórico horario del rango seleccionado. Como la API no es pública (la URL
-del backend no se expone al navegador), lo sirve un route handler de Next.js
-que hace de proxy server-side.
+Lo primero que se ve es una gráfica de crestas con los 21 servicios apilados.
+La altura de cada línea no va en milisegundos, sino en relación con lo que ese
+servicio tarda normalmente. Si fuese en absoluto, un NTP de 9 ms saldría plano
+al lado de un HTTP de 200 y no se vería nunca cuándo va mal. Los valores
+reales salen al pasar el ratón o al llegar con el tabulador.
 
-Un par de decisiones que quizá no se ven a simple vista. El estado nunca se
-comunica solo con color: cada uno lleva su icono y su etiqueta de texto, y en
-el SVG de la topología los glifos tienen formas distintas además de colores
-distintos. Y la gráfica de latencia tiene debajo un desplegable con los mismos
-datos en tabla, porque un valor que solo puedes leer pasando el ratón por
-encima es un valor que hay gente que no va a poder leer.
+Los huecos también se dibujan. En el plan gratuito de Render el backend se
+duerme cuando no entra nadie, así que hay horas sin una sola medición. Unir
+los puntos por encima del hueco quedaría más bonito, pero sería inventarse
+datos: en las crestas la línea baja a cero, en el detalle se corta y en las
+tiras de disponibilidad queda una raya fina.
 
-### El tema, y por qué los colores no están elegidos a ojo
+En el detalle de cada servicio hay además un diagrama de lo que se envía y se
+recibe en esa comprobación, distinto para cada protocolo. Si la última falló,
+enseña el error de verdad y no los pasos que no llegaron a ocurrir.
 
-El panel va en negro con verde de fósforo, como una terminal antigua. No hay
-modo claro: la pantalla negra *es* la identidad del proyecto, y una variante
-clara sería otra cosa distinta con el mismo nombre. Lo que sí se puede apagar,
-desde la cabecera, son los efectos de CRT —las scanlines y el brillo—, por si
-resultan ruidosos o incómodos de leer. Toda la interfaz va en JetBrains Mono,
-que además trae cifras tabulares de serie, que es justo lo que quieren las
-tablas y los ejes.
+La topología está dibujada como un plano de metro: una línea por VLAN, una
+estación por servicio y el router como intercambiador. En móvil el mismo plano
+se recorre en vertical.
 
-El problema interesante del tema es que el verde de fósforo quiere ser dos
-cosas a la vez: la identidad de la marca y el color de "esto va bien". Si todo
-es verde neón, "operativo" deja de significar nada. Se resuelve en tres capas:
+El botón "Descargar histórico en CSV" baja el histórico por horas del rango
+elegido. Como la URL del backend no se expone al navegador, lo sirve un route
+handler de Next.js que hace de proxy.
 
-- El **verde saturado** queda reservado para el estado OK y unos pocos acentos
-  de identidad. El resto del chrome —bordes, rejilla, texto secundario— usa
-  verdes desaturados que no compiten.
-- La **serie de datos** (la latencia) va en cian, no en verde: así la gráfica
-  nunca se confunde con el semáforo de estado.
-- En las superficies donde lo sano se repite mucho —las barras de
-  disponibilidad por hora, la tira de sondas— el verde va **atenuado**. Lo
-  sano es el fondo; lo que falla es lo que tiene que saltar a la vista.
+### El color, y por qué lo sano no lo lleva
 
-Los valores concretos no están elegidos a ojo: salen de una búsqueda sobre el
-espacio OKLCH validada con un script contra la superficie real del panel,
-exigiendo que cualquier par de colores se distinga tanto en visión normal como
-simulando protanopia y deuteranopia. El primer intento —verde `#00ff41` con un
-ámbar clásico— fallaba precisamente ahí: con deuteranopia los dos colores se
-juntaban (ΔE 5.2, por debajo del suelo de 6), y "operativo" e "inestable" son
-justo los dos estados que no se pueden confundir en un monitor. La paleta final
-mide ΔE 10.1 en el peor par bajo daltonismo y 26.7 en visión normal, y todos
-los colores pasan de 3:1 de contraste contra el fondo.
+La idea es una sola: lo que funciona no llama la atención. Sobre el azul de la
+cabecera, un servicio sano es una línea blanca más. El amarillo y el coral
+solo aparecen cuando algo falla, así que si ves color, hay algo que mirar.
+
+El estado tampoco se comunica nunca solo con color. Cada uno tiene su silueta
+(disco, triángulo, aspa) y su texto, en las tiras un fallo es también más alto
+que lo que va bien, y la gráfica del detalle tiene debajo los mismos datos en
+tabla. Un valor que solo se lee pasando el ratón es un valor que hay gente que
+no va a poder leer.
+
+Los tres colores de estado están comprobados con un script en cada uno de los
+tres fondos donde aparecen (el azul, el claro y el oscuro), simulando
+protanopia, deuteranopia y tritanopia. El peor par queda en ΔE 9,8, por encima
+del mínimo de 8, y todos pasan de 3:1 de contraste con su fondo.
+
+La tipografía es Archivo, una sola familia variable con eje de anchura:
+expandida en los titulares, normal en el texto y estrecha en las etiquetas de
+la gráfica. Hay tema claro y oscuro; por defecto sigue al del sistema y se
+puede cambiar desde la cabecera. Las animaciones se apagan si tienes activado
+"reducir movimiento".
 
 ## Tests
 

@@ -1,353 +1,158 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { HourlyStat } from '@netpulse/shared-types';
-import { formatLatency } from '@/lib/format';
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { formatDateTime, formatLatency, formatTick } from '@/lib/format';
+import { bucketState, type Bucket } from '@/lib/series';
 
-const PADDING = { top: 16, right: 20, bottom: 28, left: 52 };
-const PLOT_HEIGHT = 200;
-const HEIGHT = PLOT_HEIGHT + PADDING.top + PADDING.bottom;
-const TOOLTIP_HEIGHT = 64;
+const WIDTH = 1000;
+const HEIGHT = 300;
 
-/** Ticks en numeros redondos (0 / 50 / 100…), no en los extremos crudos. */
-function niceTicks(max: number, count = 4): number[] {
-  if (max <= 0) return [0, 1];
-  const rawStep = max / count;
-  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
-  const normalized = rawStep / magnitude;
-  const niceStep =
-    (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
-  const ticks: number[] = [];
-  for (let value = 0; value <= max + niceStep * 0.001; value += niceStep) {
-    ticks.push(Number(value.toFixed(6)));
-  }
-  return ticks;
+/** Marcas redondas que siempre cubren el máximo. */
+function niceTicks(max: number): number[] {
+  const raw = Math.max(max, 1) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = ([1, 2, 5, 10].find((n) => n * magnitude >= raw) ?? 10) * magnitude;
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => Number((i * step).toFixed(3)));
 }
 
-interface Point {
-  x: number;
-  y: number;
-  time: number;
-  latency: number;
-  stat: HourlyStat;
-}
+export function LatencyChart({ buckets, hours }: { buckets: Bucket[]; hours: number }) {
+  const [active, setActive] = useState<number | null>(null);
 
-export function LatencyChart({ stats, hours }: { stats: HourlyStat[]; hours: number }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(720);
-  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const { ticks, top, segments, singles } = useMemo(() => {
+    const highest = Math.max(0, ...buckets.map((b) => b.latency ?? 0));
+    const tickValues = niceTicks(highest);
+    const scaleTop = tickValues[tickValues.length - 1] || 1;
+    const at = (i: number) =>
+      [((i + 0.5) / buckets.length) * WIDTH, HEIGHT - ((buckets[i].latency ?? 0) / scaleTop) * HEIGHT] as const;
 
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setWidth(entry.contentRect.width);
+    // Un trazo por tramo continuo: la línea se corta donde no hubo medición
+    // en vez de unir los extremos del hueco.
+    const runs: number[][] = [];
+    buckets.forEach((bucket, i) => {
+      if (bucket.latency === null) return;
+      const current = runs[runs.length - 1];
+      if (current && current[current.length - 1] === i - 1) current.push(i);
+      else runs.push([i]);
     });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    return {
+      ticks: tickValues,
+      top: scaleTop,
+      segments: runs
+        .filter((run) => run.length > 1)
+        .map((run) => {
+          const line = run
+            .map((i, n) => `${n ? 'L' : 'M'}${at(i)[0].toFixed(1)},${at(i)[1].toFixed(1)}`)
+            .join('');
+          return {
+            line,
+            area: `${line}L${at(run[run.length - 1])[0].toFixed(1)},${HEIGHT}L${at(run[0])[0].toFixed(1)},${HEIGHT}Z`,
+          };
+        }),
+      singles: runs.filter((run) => run.length === 1).map(([i]) => i),
+    };
+  }, [buckets]);
 
-  const plotWidth = Math.max(width - PADDING.left - PADDING.right, 10);
-
-  const { points, ticks, maxLatency } = useMemo(() => {
-    const withLatency = stats.filter(
-      (stat): stat is HourlyStat & { avgLatencyMs: number } => stat.avgLatencyMs !== null,
-    );
-
-    if (withLatency.length === 0) {
-      return { points: [] as Point[], ticks: [] as number[], maxLatency: 0 };
-    }
-
-    const times = withLatency.map((stat) => new Date(stat.hourBucket).getTime());
-    const minTime = Math.min(...times);
-    const maxTime = Math.max(...times);
-    const timeSpan = maxTime - minTime || 1;
-
-    const max = Math.max(...withLatency.map((stat) => stat.avgLatencyMs));
-    const tickValues = niceTicks(max);
-    const scaleMax = tickValues[tickValues.length - 1] || 1;
-
-    const computed: Point[] = withLatency.map((stat, index) => {
-      const time = times[index];
-      return {
-        x:
-          PADDING.left +
-          (withLatency.length === 1 ? plotWidth / 2 : ((time - minTime) / timeSpan) * plotWidth),
-        y: PADDING.top + PLOT_HEIGHT - (stat.avgLatencyMs / scaleMax) * PLOT_HEIGHT,
-        time,
-        latency: stat.avgLatencyMs,
-        stat,
-      };
-    });
-
-    return { points: computed, ticks: tickValues, maxLatency: scaleMax };
-  }, [stats, plotWidth]);
-
-  const findNearest = useCallback(
-    (clientX: number) => {
-      const element = containerRef.current;
-      if (!element || points.length === 0) return null;
-      const offsetX = clientX - element.getBoundingClientRect().left;
-      let nearest = 0;
-      let bestDistance = Infinity;
-      points.forEach((point, index) => {
-        const distance = Math.abs(point.x - offsetX);
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          nearest = index;
-        }
-      });
-      return nearest;
-    },
-    [points],
-  );
-
-  if (points.length === 0) {
+  if (buckets.every((bucket) => bucket.total === 0)) {
     return (
-      <div className="panel flex h-40 items-center justify-center text-sm text-text-muted">
-        Todavía no hay latencias registradas en esta ventana.
-      </div>
+      <p className="chart-empty">
+        No hay mediciones en esta ventana. El histórico se llena con una comprobación cada cinco
+        minutos mientras el servidor está despierto.
+      </p>
     );
   }
 
-  // Con un unico bucket horario no hay tendencia que dibujar. Un plano vacio
-  // con un punto flotando se leeria como una grafica rota, asi que damos la
-  // lectura como cifra y decimos que falta historico.
-  if (points.length === 1) {
-    const only = points[0];
-    return (
-      <div className="panel p-4">
-        <h2 className="text-sm font-semibold text-text-primary">
-          Latencia media por hora
-        </h2>
-        <p className="mt-1 text-xs text-text-muted">Últimas {hours} h · milisegundos</p>
-        <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-2xl font-semibold text-text-primary">
-            {formatLatency(only.latency)}
-          </span>
-          <span className="text-sm text-text-secondary">
-            {new Date(only.time).toLocaleString('es-ES', {
-              day: '2-digit',
-              month: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-            {' · '}
-            {only.stat.successChecks}/{only.stat.totalChecks} checks OK
-          </span>
-        </div>
-        <p className="mt-3 text-xs text-text-muted">
-          Solo hay una hora agregada en esta ventana. La curva de tendencia aparecerá a
-          medida que se acumulen más horas de histórico.
-        </p>
-      </div>
-    );
-  }
+  const last = buckets.length - 1;
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - box.left) / box.width) * buckets.length);
+    setActive(Math.min(last, Math.max(0, index)));
+  };
+  const key = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const delta = event.key === 'ArrowLeft' ? -1 : 1;
+    setActive((current) => Math.min(last, Math.max(0, (current ?? last) + delta)));
+  };
 
-  const linePath = points
-    .map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)},${point.y.toFixed(2)}`)
-    .join(' ');
-
-  const baseline = PADDING.top + PLOT_HEIGHT;
-  const areaPath =
-    points.length > 1
-      ? `${linePath} L${points[points.length - 1].x.toFixed(2)},${baseline} L${points[0].x.toFixed(2)},${baseline} Z`
-      : '';
-
-  const active = activeIndex !== null ? points[activeIndex] : null;
-  const last = points[points.length - 1];
+  const left = (i: number) => ((i + 0.5) / buckets.length) * 100;
+  const y = (latency: number) => 100 - (latency / top) * 100;
+  const selected = active === null ? null : buckets[active];
 
   return (
-    <div className="panel rise-in p-4">
-      <div className="mb-3">
-        <h2 className="text-sm font-semibold text-text-primary">
-          Latencia media por hora
-        </h2>
-        <p className="mt-1 text-xs text-text-muted">
-          Últimas {hours} h · milisegundos
-        </p>
-      </div>
-
+    <div className="chart">
       <div
-        ref={containerRef}
-        className="relative"
-        style={{ height: HEIGHT }}
-        onPointerMove={(event) => setActiveIndex(findNearest(event.clientX))}
-        onPointerLeave={() => setActiveIndex(null)}
+        className="chart-plot"
+        tabIndex={0}
+        role="img"
+        aria-label="Latencia media a lo largo del tiempo. Los valores exactos están en la tabla de más abajo."
+        onPointerMove={move}
+        onPointerLeave={() => setActive(null)}
+        onFocus={() => setActive((current) => current ?? last)}
+        onBlur={() => setActive(null)}
+        onKeyDown={key}
       >
-        <svg
-          width={width}
-          height={HEIGHT}
-          role="img"
-          aria-label={`Latencia media por hora durante las últimas ${hours} horas. Los valores exactos están en la tabla siguiente.`}
-          tabIndex={0}
-          className="outline-none focus-visible:ring-2 focus-visible:ring-series-1"
-          onFocus={() => setActiveIndex(points.length - 1)}
-          onBlur={() => setActiveIndex(null)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-              event.preventDefault();
-              setActiveIndex((current) => {
-                const base = current ?? points.length - 1;
-                const next = event.key === 'ArrowLeft' ? base - 1 : base + 1;
-                return Math.min(Math.max(next, 0), points.length - 1);
-              });
-            }
-          }}
-        >
-          {/* Grid: hairline solido, un paso off-surface, recesivo */}
-          {ticks.map((tick) => {
-            const y = PADDING.top + PLOT_HEIGHT - (tick / maxLatency) * PLOT_HEIGHT;
-            return (
-              <g key={tick}>
-                <line
-                  x1={PADDING.left}
-                  y1={y}
-                  x2={PADDING.left + plotWidth}
-                  y2={y}
-                  stroke="var(--gridline)"
-                  strokeWidth={1}
-                />
-                <text
-                  x={PADDING.left - 8}
-                  y={y + 4}
-                  textAnchor="end"
-                  className="tabular"
-                  fontSize={11}
-                  fill="var(--text-muted)"
-                >
-                  {tick}
-                </text>
-              </g>
-            );
-          })}
-
-          <line
-            x1={PADDING.left}
-            y1={baseline}
-            x2={PADDING.left + plotWidth}
-            y2={baseline}
-            stroke="var(--axis)"
-            strokeWidth={1}
-          />
-
-          {/* Relleno degradado bajo la curva: densidad sin tapar la rejilla */}
-          <defs>
-            <linearGradient id="latency-area" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--series-1)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--series-1)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-
-          {areaPath && <path d={areaPath} fill="url(#latency-area)" />}
-
-          {/* Halo suave bajo el trazo, a juego con el glow del resto del tema */}
-          <path
-            d={linePath}
-            fill="none"
-            stroke="var(--series-1)"
-            strokeWidth={8}
-            strokeOpacity={0.18}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d={linePath}
-            fill="none"
-            stroke="var(--series-1)"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          {/* Etiqueta directa solo en el extremo, nunca en cada punto */}
-          <circle cx={last.x} cy={last.y} r={6} fill="var(--surface-1)" />
-          <circle cx={last.x} cy={last.y} r={4} fill="var(--series-1)" />
-
-          {/* Ticks de tiempo: primero y ultimo, para no saturar el eje */}
-          <text
-            x={points[0].x}
-            y={HEIGHT - 8}
-            textAnchor="start"
-            className="tabular"
-            fontSize={11}
-            fill="var(--text-muted)"
-          >
-            {new Date(points[0].time).toLocaleTimeString('es-ES', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </text>
-          {points.length > 1 && (
-            <text
-              x={last.x}
-              y={HEIGHT - 8}
-              textAnchor="end"
-              className="tabular"
-              fontSize={11}
-              fill="var(--text-muted)"
-            >
-              {new Date(last.time).toLocaleTimeString('es-ES', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </text>
-          )}
-
-          {/* Crosshair: encuentra la X, el lector apunta a una hora */}
-          {active && (
-            <>
-              <line
-                x1={active.x}
-                y1={PADDING.top}
-                x2={active.x}
-                y2={baseline}
-                stroke="var(--axis)"
-                strokeWidth={1}
-              />
-              <circle cx={active.x} cy={active.y} r={6} fill="var(--surface-1)" />
-              <circle cx={active.x} cy={active.y} r={4} fill="var(--series-1)" />
-            </>
-          )}
+        {ticks.map((tick) => (
+          <span key={tick} className="chart-tick" style={{ top: `${y(tick)}%` }}>
+            <span>{formatLatency(tick)}</span>
+          </span>
+        ))}
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden>
+          {segments.map((segment) => (
+            <g key={segment.line}>
+              <path d={segment.area} className="chart-area" />
+              <path d={segment.line} className="chart-line" />
+            </g>
+          ))}
         </svg>
-
-        {active && (
-          <div
-            className="panel-strong pointer-events-none absolute z-10 px-3 py-2"
-            style={{
-              left: Math.min(Math.max(active.x - 60, 0), Math.max(width - 150, 0)),
-              // Se coloca encima del punto dejando aire; si no cabe arriba,
-              // baja debajo en vez de taparlo.
-              top:
-                active.y - TOOLTIP_HEIGHT - 12 >= 0
-                  ? active.y - TOOLTIP_HEIGHT - 12
-                  : active.y + 14,
-            }}
-          >
-            {/* El valor lidera; la etiqueta de serie va secundaria */}
-            <div className="flex items-center gap-2">
+        {singles.map((i) => (
+          <span
+            key={i}
+            className="chart-dot"
+            style={{ left: `${left(i)}%`, top: `${y(buckets[i].latency ?? 0)}%` }}
+          />
+        ))}
+        {buckets.map((bucket, i) => {
+          const state = bucketState(bucket);
+          return state === 'warn' || state === 'bad' ? (
+            <span
+              key={bucket.time}
+              className={`chart-fail is-${state}`}
+              style={{ left: `${(i / buckets.length) * 100}%`, width: `${100 / buckets.length}%` }}
+            />
+          ) : null;
+        })}
+        {active !== null && selected && (
+          <>
+            <span className="chart-cursor" style={{ left: `${left(active)}%` }} />
+            {selected.latency !== null && (
               <span
-                aria-hidden
-                className="inline-block h-0.5 w-3 rounded-full"
-                style={{ background: 'var(--series-1)' }}
+                className="chart-dot is-active"
+                style={{ left: `${left(active)}%`, top: `${y(selected.latency)}%` }}
               />
-              <span className="tabular text-sm font-semibold text-text-primary">
-                {formatLatency(active.latency)}
-              </span>
-            </div>
-            <div className="mt-0.5 text-xs text-text-secondary">
-              {new Date(active.time).toLocaleString('es-ES', {
-                day: '2-digit',
-                month: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </div>
-            <div className="text-xs text-text-muted">
-              {active.stat.successChecks}/{active.stat.totalChecks} checks OK
-            </div>
-          </div>
+            )}
+            <span
+              className="chart-tip"
+              data-side={left(active) > 60 ? 'left' : 'right'}
+              style={{ left: `${left(active)}%` }}
+            >
+              <strong>{selected.total === 0 ? 'Sin medición' : formatLatency(selected.latency)}</strong>
+              <span>{formatDateTime(selected.time)}</span>
+              {selected.total > 0 && (
+                <span>
+                  {selected.ok} de {selected.total} correctas
+                </span>
+              )}
+            </span>
+          </>
         )}
+      </div>
+      <div className="chart-axis" aria-hidden>
+        {[0, 0.25, 0.5, 0.75].map((ratio) => (
+          <span key={ratio} style={{ left: `${ratio * 100}%` }}>
+            {formatTick(buckets[Math.floor(ratio * buckets.length)].time, hours)}
+          </span>
+        ))}
+        <span className="is-now">ahora</span>
       </div>
     </div>
   );
