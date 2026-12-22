@@ -1,0 +1,31 @@
+{
+  "name": "@netpulse/agent",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --filter \"@netpulse/agent^...\" build && tsc --noEmit && esbuild src/main.ts --bundle --platform=node --target=node20 --outfile=dist/agent.js",
+    "start": "node dist/agent.js",
+    "lint": "eslint \"src/**/*.ts\"",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@netpulse/checks": "workspace:*",
+    "@netpulse/shared-types": "workspace:*",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.4",
+    "eslint": "^9.18.0",
+    "jest": "^30.0.0",
+    "prettier": "^3.4.2",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.7.3"
+  },
+  "jest": {
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.ts$": "ts-jest"
+    },
+    "testEnvironment": "node"
+  }
+}

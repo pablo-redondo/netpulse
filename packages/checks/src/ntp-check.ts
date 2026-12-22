@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { createSocket } from 'node:dgram';
-import { CheckType } from '#prisma/client';
-import type { CheckOutcome, CheckStrategy } from '../checks.interface';
+import { CheckType } from '@netpulse/shared-types';
+import type { CheckOutcome, CheckStrategy } from './types';
 
 const TIMEOUT_MS = 5_000;
 const NTP_PORT = 123;
@@ -24,7 +23,6 @@ function readNtpTimestamp(buffer: Buffer, offset: number): number {
 }
 
 // Target: hostname de un servidor NTP, ej. "time.cloudflare.com" (UDP/123)
-@Injectable()
 export class NtpCheckStrategy implements CheckStrategy {
   readonly type = CheckType.NTP;
 

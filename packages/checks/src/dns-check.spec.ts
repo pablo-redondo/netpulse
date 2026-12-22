@@ -3,7 +3,7 @@ jest.mock('node:dns/promises', () => ({
 }));
 
 import { Resolver } from 'node:dns/promises';
-import { DnsCheckStrategy } from './dns-check.strategy';
+import { DnsCheckStrategy } from './dns-check';
 
 const MockedResolver = Resolver as unknown as jest.Mock;
 

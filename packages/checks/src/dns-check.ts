@@ -1,12 +1,10 @@
-import { Injectable } from '@nestjs/common';
 import { Resolver } from 'node:dns/promises';
-import { CheckType } from '#prisma/client';
-import type { CheckOutcome, CheckStrategy } from '../checks.interface';
+import { CheckType } from '@netpulse/shared-types';
+import type { CheckOutcome, CheckStrategy } from './types';
 
 const TIMEOUT_MS = 5_000;
 
 // Target format: "hostname@resolverIP", ej. "github.com@1.1.1.1"
-@Injectable()
 export class DnsCheckStrategy implements CheckStrategy {
   readonly type = CheckType.DNS;
 

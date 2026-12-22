@@ -190,11 +190,18 @@
     }
   }
   @media (width < 30rem) {
-    .wordmark svg {
-      display: none;
+    .site-header .wrap {
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      padding-block: 0.9rem 0.6rem;
+    }
+    .theme-toggle {
+      margin-left: auto;
     }
     .site-nav {
-      font-size: 0.95rem;
+      order: 1;
+      width: 100%;
+      justify-content: space-between;
     }
   }
   .theme-toggle {
@@ -569,6 +576,9 @@
     max-width: 42rem;
     color: var(--muted);
     margin-top: -0.5rem;
+    & + .table-scroll {
+      margin-top: 1.5rem;
+    }
   }
   .split {
     display: grid;
@@ -1107,6 +1117,49 @@
   }
   .status-uptime {
     color: var(--muted);
+  }
+
+  /* Sondas --------------------------------------------------------------- */
+  .probes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    li {
+      border-top: 3px solid var(--hero-ink);
+      padding-top: 0.9rem;
+      max-width: 26rem;
+    }
+    h2 {
+      margin-top: 0.75rem;
+    }
+  }
+  .probe-state {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .probe-note {
+    margin-top: 0.75rem;
+    color: var(--hero-soft);
+  }
+  .cases {
+    border-top: 2px solid var(--ink);
+    li {
+      display: grid;
+      gap: 0.25rem 2rem;
+      align-items: center;
+      padding-block: 1.1rem;
+      border-bottom: 1px solid var(--line);
+      @media (width >= 48rem) {
+        grid-template-columns: 7rem 16rem 1fr;
+      }
+    }
+  }
+  .case-votes {
+    display: flex;
+    gap: 0.6rem;
+    font-size: 1.5rem;
   }
 
   /* Plano de metro ------------------------------------------------------- */

@@ -21,12 +21,12 @@ export default async function DashboardPage(props: PageProps<'/'>) {
     throw error;
   }
 
-  const services = overviews.map(({ service, latest, uptime, history }) => ({
+  const services = overviews.map(({ service, latest, consensus, uptime, history }) => ({
     id: service.id,
     name: service.name,
     target: service.target,
     type: service.type,
-    state: stateOf(latest, uptime.uptimePercent),
+    state: stateOf(latest, uptime.uptimePercent, consensus),
     uptime: uptime.uptimePercent,
     latency: latest?.latencyMs ?? null,
     buckets: toBuckets(history, hours),
@@ -92,8 +92,8 @@ export default async function DashboardPage(props: PageProps<'/'>) {
           <section className="section wrap">
             <h2>Cuánto cuesta cada protocolo</h2>
             <p className="lead">
-              La última latencia de cada servicio, medida desde el servidor de NetPulse en
-              Oregón. A la derecha, la mediana. La escala es logarítmica.
+              La última latencia de cada servicio. A la derecha, la mediana. La escala es
+              logarítmica.
             </p>
             <LatencyScale overviews={overviews} />
           </section>

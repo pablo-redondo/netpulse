@@ -1,80 +1,63 @@
 import { Injectable } from '@nestjs/common';
 import type {
   CheckResult,
+  Consensus,
   HourlyStat,
   UptimeSummary,
 } from '@netpulse/shared-types';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CheckOutcome } from '../checks/checks.interface';
 import type {
   CheckResult as CheckResultEntity,
   HourlyStat as HourlyStatEntity,
 } from '#prisma/client';
-import { accumulateHourlyStat } from './hourly-stat.util';
-
-function startOfHour(date: Date): Date {
-  const truncated = new Date(date);
-  truncated.setMinutes(0, 0, 0);
-  return truncated;
-}
+import { mergeHourlyStats } from './merge-hourly-stats';
 
 function toCheckResultDto(result: CheckResultEntity): CheckResult {
   return {
-    ...result,
+    id: result.id,
+    serviceId: result.serviceId,
+    probeId: result.probeId,
     timestamp: result.timestamp.toISOString(),
+    success: result.success,
+    latencyMs: result.latencyMs,
+    statusCode: result.statusCode,
+    errorMessage: result.errorMessage,
     certExpiresAt: result.certExpiresAt?.toISOString() ?? null,
+    details: result.details,
+    trusted: result.trusted,
   };
 }
 
 function toHourlyStatDto(stat: HourlyStatEntity): HourlyStat {
-  return { ...stat, hourBucket: stat.hourBucket.toISOString() };
+  return {
+    id: stat.id,
+    serviceId: stat.serviceId,
+    hourBucket: stat.hourBucket.toISOString(),
+    totalChecks: stat.totalChecks,
+    successChecks: stat.successChecks,
+    latencyChecks: stat.latencyChecks,
+    avgLatencyMs: stat.avgLatencyMs,
+  };
 }
 
 @Injectable()
 export class HistoryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(serviceId: string, outcome: CheckOutcome): Promise<void> {
-    const hourBucket = startOfHour(new Date());
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.checkResult.create({
-        data: {
-          serviceId,
-          success: outcome.success,
-          latencyMs: outcome.latencyMs,
-          statusCode: outcome.statusCode,
-          errorMessage: outcome.errorMessage,
-          certExpiresAt: outcome.certExpiresAt ?? null,
-          details: outcome.details ?? null,
-        },
-      });
-
-      const existing = await tx.hourlyStat.findUnique({
-        where: { serviceId_hourBucket: { serviceId, hourBucket } },
-      });
-
-      const { totalChecks, successChecks, latencyChecks, avgLatencyMs } =
-        accumulateHourlyStat(existing, outcome);
-
-      await tx.hourlyStat.upsert({
-        where: { serviceId_hourBucket: { serviceId, hourBucket } },
-        create: {
-          serviceId,
-          hourBucket,
-          totalChecks,
-          successChecks,
-          latencyChecks,
-          avgLatencyMs,
-        },
-        update: { totalChecks, successChecks, latencyChecks, avgLatencyMs },
-      });
-    });
-  }
-
-  async getLatestResult(serviceId: string): Promise<CheckResult | null> {
+  /**
+   * Ultimo resultado que representa al servicio: el mas reciente que coincide
+   * con lo que ha decidido el consenso. Sin esto, el panel enseñaria el estado
+   * de la ultima sonda en hablar, tenga razon o no.
+   */
+  async getLatestResult(
+    serviceId: string,
+    consensus: Consensus,
+  ): Promise<CheckResult | null> {
+    const voter = consensus.votes.find(
+      (vote) => vote.success === (consensus.state !== 'down'),
+    );
     const result = await this.prisma.checkResult.findFirst({
-      where: { serviceId },
+      where: { serviceId, trusted: true, probeId: voter?.probeId },
       orderBy: { timestamp: 'desc' },
     });
     return result ? toCheckResultDto(result) : null;
@@ -121,6 +104,6 @@ export class HistoryService {
       where: { serviceId, hourBucket: { gte: since } },
       orderBy: { hourBucket: 'asc' },
     });
-    return stats.map(toHourlyStatDto);
+    return mergeHourlyStats(stats).map(toHourlyStatDto);
   }
 }

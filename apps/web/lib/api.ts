@@ -1,8 +1,11 @@
 import type {
   CheckResult,
+  Consensus,
   HourlyStat,
   Incident,
   MonitoredService,
+  Probe,
+  ServiceProbes,
   UptimeSummary,
 } from '@netpulse/shared-types';
 
@@ -78,6 +81,7 @@ export function getRecentIncidents(limit = 20): Promise<Incident[]> {
 export interface ServiceOverview {
   service: MonitoredService;
   latest: CheckResult | null;
+  consensus: Consensus;
   uptime: UptimeSummary;
   history: HourlyStat[];
 }
@@ -91,4 +95,13 @@ export interface ServiceOverview {
 // genérico, con el backend sano de verdad. Ver DashboardService en la API.
 export function getDashboard(hours = 24): Promise<ServiceOverview[]> {
   return getJson<ServiceOverview[]>(`/dashboard?hours=${hours}`);
+}
+
+export function getProbes(): Promise<Probe[]> {
+  return getJson<Probe[]>('/probes');
+}
+
+/** Cómo ve un servicio cada sonda. */
+export function getServiceProbes(id: string, hours: number): Promise<ServiceProbes> {
+  return getJson<ServiceProbes>(`/services/${id}/probes?hours=${hours}`);
 }

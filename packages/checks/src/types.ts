@@ -1,4 +1,10 @@
-import type { CheckType, MonitoredService } from '#prisma/client';
+import type { CheckType, MonitoredService } from '@netpulse/shared-types';
+
+/** Lo minimo que hace falta saber de un servicio para comprobarlo. */
+export type CheckTarget = Pick<
+  MonitoredService,
+  'type' | 'target' | 'expectedContent'
+>;
 
 export interface CheckOutcome {
   success: boolean;
@@ -17,6 +23,6 @@ export interface CheckStrategy {
   // resto de estrategias lo ignoran.
   run(
     target: string,
-    service?: Pick<MonitoredService, 'expectedContent'>,
+    service?: Pick<CheckTarget, 'expectedContent'>,
   ): Promise<CheckOutcome>;
 }

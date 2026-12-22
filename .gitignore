@@ -13,3 +13,5 @@ generated/
 # Salida del adaptador de Cloudflare y estado local de wrangler
 .open-next/
 .wrangler/
+# Estado local del agente
+apps/agent/data/

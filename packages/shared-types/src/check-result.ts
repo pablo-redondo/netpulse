@@ -10,6 +10,9 @@ export interface CheckResult {
   certExpiresAt: string | null;
   /** Detalle técnico específico del protocolo (informativo). */
   details: string | null;
+  probeId: string;
+  /** false: la sonda estaba sin red al medirlo, y no cuenta para nada. */
+  trusted: boolean;
 }
 
 export interface Incident {
@@ -19,6 +22,10 @@ export interface Incident {
   startedAt: string;
   resolvedAt: string | null;
   cause: string | null;
+  /** Nombres de las sondas que lo confirmaron. Vacio en los antiguos. */
+  confirmedBy: string[];
+  /** Cuantas sondas podian votar en ese momento. */
+  witnesses: number;
 }
 
 export interface HourlyStat {

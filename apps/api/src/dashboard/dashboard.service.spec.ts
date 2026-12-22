@@ -1,5 +1,7 @@
 import type { MonitoredService } from '@netpulse/shared-types';
 import { DashboardService } from './dashboard.service';
+import { decide } from '../consensus/consensus';
+import type { ConsensusService } from '../consensus/consensus.service';
 import type { ServicesService } from '../services/services.service';
 import type { HistoryService } from '../history/history.service';
 
@@ -44,6 +46,9 @@ describe('DashboardService', () => {
         getUptime,
         getLatencyHistory,
       } as unknown as HistoryService,
+      {
+        getAll: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as ConsensusService,
     );
   });
 
@@ -53,6 +58,7 @@ describe('DashboardService', () => {
     expect(result).toHaveLength(2);
     expect(result[0].service).toEqual(SERVICES[0]);
     expect(result[0].latest).toBeNull();
+    expect(result[0].consensus).toEqual(decide([]));
     expect(result[0].uptime.hours).toBe(24);
     expect(result[0].history).toEqual([]);
   });

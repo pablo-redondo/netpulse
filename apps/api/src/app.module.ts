@@ -8,6 +8,7 @@ import { HistoryModule } from './history/history.module';
 import { ScheduleModule } from './schedule/schedule.module';
 import { AdminModule } from './admin/admin.module';
 import { IncidentsModule } from './incidents/incidents.module';
+import { ProbesModule } from './probes/probes.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
     AdminModule,
     IncidentsModule,
     DashboardModule,
+    ProbesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

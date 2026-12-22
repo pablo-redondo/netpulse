@@ -1,12 +1,10 @@
-import { Injectable } from '@nestjs/common';
 import { Socket } from 'node:net';
-import { CheckType } from '#prisma/client';
-import type { CheckOutcome, CheckStrategy } from '../checks.interface';
+import { CheckType } from '@netpulse/shared-types';
+import type { CheckOutcome, CheckStrategy } from './types';
 
 const TIMEOUT_MS = 10_000;
 
 // Target format: "host:port", ej. "github.com:443"
-@Injectable()
 export class TcpCheckStrategy implements CheckStrategy {
   readonly type = CheckType.TCP;
 

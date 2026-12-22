@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Incident } from '@netpulse/shared-types';
 import { StateGlyph } from '@/components/state-mark';
-import { formatDateTime, formatDuration } from '@/lib/format';
+import { formatDateTime, formatDuration, joinNames } from '@/lib/format';
 
 function durationOf(incident: Incident): string {
   const end = incident.resolvedAt ? new Date(incident.resolvedAt).getTime() : Date.now();
@@ -36,6 +36,12 @@ export function IncidentList({
                 )}
                 {open ? `sigue sin responder, desde hace ${duration}` : `recuperado tras ${duration}`}
               </p>
+              {incident.confirmedBy?.length > 0 && incident.witnesses > 1 && (
+                <p className="quiet">
+                  Confirmado por {joinNames(incident.confirmedBy)}: {incident.confirmedBy.length} de{' '}
+                  {incident.witnesses} sondas
+                </p>
+              )}
               {incident.cause && <p className="quiet">{incident.cause}</p>}
             </div>
           </li>

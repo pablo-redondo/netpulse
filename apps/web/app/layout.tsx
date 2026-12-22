@@ -62,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <nav className="site-nav" aria-label="Principal">
               <NavLink href="/" label="Panel" />
               <NavLink href="/topology" label="Topología" />
+              <NavLink href="/probes" label="Sondas" />
               <NavLink href="/status" label="Estado" />
             </nav>
             <ThemeToggle />

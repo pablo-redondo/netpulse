@@ -11,7 +11,7 @@ jest.mock('node:net', () => ({
 }));
 
 import { Socket } from 'node:net';
-import { TcpCheckStrategy } from './tcp-check.strategy';
+import { TcpCheckStrategy } from './tcp-check';
 
 const MockedSocket = Socket as unknown as jest.Mock;
 

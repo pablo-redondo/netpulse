@@ -1,16 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type {
   CheckResult,
+  Consensus,
   HourlyStat,
   MonitoredService,
   UptimeSummary,
 } from '@netpulse/shared-types';
+import { decide } from '../consensus/consensus';
+import { ConsensusService } from '../consensus/consensus.service';
 import { ServicesService } from '../services/services.service';
 import { HistoryService } from '../history/history.service';
 
 export interface ServiceOverview {
   service: MonitoredService;
   latest: CheckResult | null;
+  consensus: Consensus;
   uptime: UptimeSummary;
   history: HourlyStat[];
 }
@@ -30,19 +34,24 @@ export class DashboardService {
   constructor(
     private readonly servicesService: ServicesService,
     private readonly historyService: HistoryService,
+    private readonly consensusService: ConsensusService,
   ) {}
 
   async getOverview(hours: number): Promise<ServiceOverview[]> {
-    const services = await this.servicesService.findAll();
+    const [services, consensusByService] = await Promise.all([
+      this.servicesService.findAll(),
+      this.consensusService.getAll(),
+    ]);
 
     return Promise.all(
       services.map(async (service) => {
+        const consensus = consensusByService.get(service.id) ?? decide([]);
         const [latest, uptime, history] = await Promise.all([
-          this.historyService.getLatestResult(service.id),
+          this.historyService.getLatestResult(service.id, consensus),
           this.historyService.getUptime(service.id, hours),
           this.historyService.getLatencyHistory(service.id, hours),
         ]);
-        return { service, latest, uptime, history };
+        return { service, latest, consensus, uptime, history };
       }),
     );
   }

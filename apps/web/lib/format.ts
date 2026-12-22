@@ -1,4 +1,4 @@
-import type { CheckResult } from '@netpulse/shared-types';
+import type { CheckResult, Consensus } from '@netpulse/shared-types';
 
 export type ServiceState = 'up' | 'unstable' | 'down' | 'unknown';
 
@@ -14,8 +14,13 @@ const TIME_ZONE = 'Europe/Madrid';
 export function stateOf(
   latest: CheckResult | null,
   uptimePercent: number | null = null,
+  consensus?: Consensus,
 ): ServiceState {
   if (!latest) return 'unknown';
+  // Con sondas votando manda la mayoría. Si ninguna puede votar (el backend
+  // acaba de despertar), se enseña lo último que se supo.
+  if (consensus?.state === 'down') return 'down';
+  if (consensus?.state === 'split') return 'unstable';
   if (!latest.success) return 'down';
   if (uptimePercent !== null && uptimePercent < UNSTABLE_UPTIME_THRESHOLD) {
     return 'unstable';

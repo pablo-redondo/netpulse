@@ -1,20 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ChecksService } from './checks.service';
-import { HttpCheckStrategy } from './strategies/http-check.strategy';
-import { DnsCheckStrategy } from './strategies/dns-check.strategy';
-import { TcpCheckStrategy } from './strategies/tcp-check.strategy';
-import { TlsCheckStrategy } from './strategies/tls-check.strategy';
-import { NtpCheckStrategy } from './strategies/ntp-check.strategy';
+import { CheckRunner, createCheckRunner } from '@netpulse/checks';
 
+// Las comprobaciones viven en packages/checks porque las comparten el servidor
+// y el agente: si cada uno tuviera las suyas, sus votos no serian comparables.
 @Module({
-  providers: [
-    ChecksService,
-    HttpCheckStrategy,
-    DnsCheckStrategy,
-    TcpCheckStrategy,
-    TlsCheckStrategy,
-    NtpCheckStrategy,
-  ],
-  exports: [ChecksService],
+  providers: [{ provide: CheckRunner, useFactory: createCheckRunner }],
+  exports: [CheckRunner],
 })
 export class ChecksModule {}
