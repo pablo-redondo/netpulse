@@ -9,6 +9,15 @@ de redes (ASIR) y la de desarrollo web (DAW). De ahí que no se limite a hacer
 peticiones HTTP y ya está, sino que baje también a resolución DNS y a conexión
 TCP a pelo.
 
+**Demo:** [netpulse.pablo-redondo.dev](https://netpulse.pablo-redondo.dev). La
+API se duerme tras 15 minutos sin visitas, así que la primera carga puede tardar.
+
+![Panel: un switch con un puerto por cada servicio vigilado](docs/capturas/panel.webp)
+
+| Topología | Un servicio |
+|---|---|
+| ![La red dibujada como un armario cableado](docs/capturas/topologia.webp) | ![Latencia de un servicio frente a lo que es normal en él](docs/capturas/servicio.webp) |
+
 El diseño completo, con las decisiones y por qué se tomaron, está en
 [`DESIGN.md`](./DESIGN.md).
 
