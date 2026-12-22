@@ -8,13 +8,11 @@ export class ServicesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<MonitoredServiceDto[]> {
-    const services = await this.prisma.monitoredService.findMany({
-      orderBy: { name: 'asc' },
-    });
-    return services.map(toDto);
+    return (await this.findAllActive()).map(toDto);
   }
 
-  // Usado por el scheduler (Paso 2), no expuesto vía controller.
+  // Un servicio retirado conserva su historico y su ficha, pero ni se mide ni
+  // sale en el panel: ahi pareceria caido para siempre.
   findAllActive() {
     return this.prisma.monitoredService.findMany({
       where: { isActive: true },
