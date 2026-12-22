@@ -1,21 +1,16 @@
-import { Skeleton, ServiceGridSkeleton, StatTileSkeleton } from '@/components/skeleton';
+import { Flatline } from '@/components/flatline';
 
-export default function DashboardLoading() {
+export default function Loading() {
   return (
-    <div className="space-y-8">
-      <div className="panel p-6 sm:p-8">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="mt-2 h-14 w-48" />
-        <Skeleton className="mt-3 h-3 w-56" />
+    <section className="hero is-waiting" aria-busy>
+      <div className="wrap">
+        <div className="hero-head">
+          <p className="hero-title" role="status">
+            Escuchando la red
+          </p>
+        </div>
+        <Flatline />
       </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatTileSkeleton />
-        <StatTileSkeleton />
-        <StatTileSkeleton />
-      </div>
-
-      <ServiceGridSkeleton count={9} />
-    </div>
+    </section>
   );
 }

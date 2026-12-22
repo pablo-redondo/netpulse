@@ -1,27 +1,17 @@
-import { ApiUnavailableError, getDashboard, type ServiceOverview } from '@/lib/api';
-import { formatLatency, splitVlanGroup, stateOf } from '@/lib/format';
+import Link from 'next/link';
 import { ApiUnavailable } from '@/components/api-unavailable';
-import { CountUp } from '@/components/count-up';
-import { PulseWave } from '@/components/pulse-wave';
-import { RangeFilter, parseRange } from '@/components/range-filter';
-import { ServiceCard } from '@/components/service-card';
-import { StatTile } from '@/components/stat-tile';
-import { StatusStrip } from '@/components/status-strip';
+import { LatencyScale } from '@/components/latency-scale';
+import { RangeFilter, parseRange, rangePhrase } from '@/components/range-filter';
+import { Ridgeline } from '@/components/ridgeline';
+import { ServiceDirectory } from '@/components/service-directory';
+import { ApiUnavailableError, getDashboard, type ServiceOverview } from '@/lib/api';
+import { formatCount, formatUptime, stateOf, type ServiceState } from '@/lib/format';
+import { condense, toBuckets } from '@/lib/series';
 
-const UNGROUPED = 'Sin grupo asignado';
-
-function groupByVlan(overviews: ServiceOverview[]): [string, ServiceOverview[]][] {
-  const groups = new Map<string, ServiceOverview[]>();
-  for (const overview of overviews) {
-    const key = overview.service.vlanGroup ?? UNGROUPED;
-    groups.set(key, [...(groups.get(key) ?? []), overview]);
-  }
-  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'));
-}
+const SEVERITY: Record<ServiceState, number> = { down: 0, unstable: 1, unknown: 2, up: 3 };
 
 export default async function DashboardPage(props: PageProps<'/'>) {
-  const { hours: hoursParam } = await props.searchParams;
-  const hours = parseRange(typeof hoursParam === 'string' ? hoursParam : undefined);
+  const hours = parseRange((await props.searchParams).hours);
 
   let overviews: ServiceOverview[];
   try {
@@ -31,101 +21,91 @@ export default async function DashboardPage(props: PageProps<'/'>) {
     throw error;
   }
 
-  const operational = overviews.filter(
-    (overview) => stateOf(overview.latest, overview.uptime.uptimePercent) === 'up',
-  ).length;
-
-  const totalChecks = overviews.reduce((sum, o) => sum + o.uptime.totalChecks, 0);
-  const totalSuccess = overviews.reduce((sum, o) => sum + o.uptime.successChecks, 0);
-  const globalUptime = totalChecks > 0 ? (totalSuccess / totalChecks) * 100 : null;
-
-  const latencies = overviews
-    .map((overview) => overview.latest?.latencyMs)
-    .filter((latency): latency is number => typeof latency === 'number');
-  const avgLatency =
-    latencies.length > 0 ? latencies.reduce((a, b) => a + b, 0) / latencies.length : null;
-
-  const groups = groupByVlan(overviews);
+  const services = overviews.map(({ service, latest, uptime, history }) => ({
+    id: service.id,
+    name: service.name,
+    target: service.target,
+    type: service.type,
+    state: stateOf(latest, uptime.uptimePercent),
+    uptime: uptime.uptimePercent,
+    latency: latest?.latencyMs ?? null,
+    buckets: toBuckets(history, hours),
+  }));
+  const down = services.filter((service) => service.state === 'down');
+  const checks = overviews.reduce((sum, o) => sum + o.uptime.totalChecks, 0);
+  const correct = overviews.reduce((sum, o) => sum + o.uptime.successChecks, 0);
 
   return (
-    <div className="space-y-10">
-      {/* Hero: la cifra que lidera la vista. La traza de pulso -el motivo de
-          marca, literal- va como lectura de monitor junto al número, no de
-          fondo a todo el ancho: ahí competía con la tira de sondas de abajo
-          y quedaba cortada por la esquina de escáner. Único panel con
-          esquinas de escáner: es la portada, no un adorno que se repite. */}
-      <section className="scan-frame panel rise-in relative overflow-hidden p-6 sm:p-8">
-        <span className="scan-corner-tr" aria-hidden />
-        <span className="scan-corner-bl" aria-hidden />
-
-        <div className="relative flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="text-[13px] font-medium text-text-muted">Disponibilidad global</div>
-            <div className="mt-1 flex flex-wrap items-end gap-4">
-              <CountUp
-                value={globalUptime}
-                className="glow block text-[56px] leading-none font-bold text-accent [font-variant-numeric:tabular-nums]"
-              />
-              <PulseWave className="mb-2.5 hidden opacity-80 sm:block" />
+    <>
+      <section className="hero">
+        <div className="wrap">
+          <div className="hero-head">
+            <h1>{headline(services.length, down.length)}</h1>
+            <div className="hero-side">
+              <p>
+                {down.length > 0 && (
+                  <>
+                    Sin respuesta de{' '}
+                    {down.map((service, i) => (
+                      <span key={service.id}>
+                        {i > 0 && ', '}
+                        <Link href={`/services/${service.id}`}>{service.name}</Link>
+                      </span>
+                    ))}
+                    .{' '}
+                  </>
+                )}
+                {checks > 0
+                  ? `${formatUptime((correct / checks) * 100)} de ${formatCount(checks)} comprobaciones correctas en ${rangePhrase(hours)}.`
+                  : `Todavía no hay comprobaciones en ${rangePhrase(hours)}.`}
+              </p>
+              <RangeFilter basePath="/" hours={hours} />
             </div>
-            <p className="mt-2 text-sm text-text-muted">
-              {totalChecks.toLocaleString('es-ES')} comprobaciones agregadas en la ventana
-              seleccionada
-            </p>
           </div>
-          <RangeFilter basePath="/" hours={hours} />
-        </div>
-
-        <div className="relative mt-6 border-t border-hairline pt-4">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <span className="text-[13px] font-medium text-text-muted">Sondas activas</span>
-            <span className="text-xs text-text-muted">
-              {overviews.length} servicios públicos
-            </span>
-          </div>
-          <StatusStrip overviews={overviews} />
+          {services.length > 0 && (
+            <Ridgeline
+              hours={hours}
+              traces={services.map(({ id, name, state, latency, buckets }) => ({
+                id,
+                name,
+                state,
+                latest: latency,
+                buckets,
+              }))}
+            />
+          )}
         </div>
       </section>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatTile
-          label="Servicios operativos"
-          value={`${operational} / ${overviews.length}`}
-          hint="Última comprobación correcta y sin caídas recientes"
-          stagger={0}
-        />
-        <StatTile
-          label="Latencia media actual"
-          value={formatLatency(avgLatency)}
-          hint="Media de la última comprobación de cada servicio"
-          stagger={1}
-        />
-        <StatTile
-          label="Comprobaciones registradas"
-          value={totalChecks.toLocaleString('es-ES')}
-          hint="Suma de todos los servicios en la ventana"
-          stagger={2}
-        />
-      </section>
-
-      {groups.map(([group, services]) => {
-        const { label, cidr } = splitVlanGroup(group);
-        return (
-          <section key={group}>
-            <div className="rule-label mb-4">
-              <h2 className="text-sm font-medium text-text-primary">
-                <span className="text-accent font-semibold">#</span> {label}
-              </h2>
-              {cidr && <span className="tabular text-xs text-text-muted">{cidr}</span>}
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {services.map((overview, index) => (
-                <ServiceCard key={overview.service.id} overview={overview} stagger={index} />
-              ))}
-            </div>
+      {services.length > 0 && (
+        <>
+          <section className="section wrap">
+            <h2>Servicios</h2>
+            <ServiceDirectory
+              hours={hours}
+              rows={[...services]
+                .sort((a, b) => SEVERITY[a.state] - SEVERITY[b.state])
+                .map((service) => ({ ...service, buckets: condense(service.buckets, 42) }))}
+            />
           </section>
-        );
-      })}
-    </div>
+
+          <section className="section wrap">
+            <h2>Cuánto cuesta cada protocolo</h2>
+            <p className="lead">
+              La última latencia de cada servicio, medida desde el servidor de NetPulse en
+              Oregón. A la derecha, la mediana. La escala es logarítmica.
+            </p>
+            <LatencyScale overviews={overviews} />
+          </section>
+        </>
+      )}
+    </>
   );
+}
+
+function headline(total: number, down: number): string {
+  if (total === 0) return 'Aún no hay servicios que vigilar';
+  if (down === 0) return `Los ${total} servicios responden`;
+  if (down === 1) return `Un servicio de ${total} no responde`;
+  return `${down} servicios de ${total} no responden`;
 }

@@ -2,100 +2,38 @@ import { ImageResponse } from 'next/og';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
+export const alt = 'NetPulse: líneas de latencia apiladas en crestas sobre fondo azul';
 
-const PROTOCOLS = ['HTTP', 'DNS', 'TCP', 'TLS', 'NTP'];
-
-// Colores literales (no tokens CSS): esto se rasteriza en el servidor, fuera
-// del documento, asi que aqui no hay variables que resolver.
-const PLANE = '#050b07';
-const ACCENT = '#39ff6a';
-const INK = '#ddffe4';
-const MUTED = '#7fa38c';
-const LINE = 'rgba(57,255,106,0.14)';
+/** Crestas decorativas y deterministas: la imagen se genera en el build, sin datos. */
+function ridge(row: number): string {
+  const base = 345 + row * 22;
+  let path = `M-30,${base}`;
+  let previous = base;
+  for (let x = 0; x <= 1230; x += 30) {
+    const centre = Math.exp(-(((x - 640) / 250) ** 2));
+    const noise = Math.abs(Math.sin(x * 0.031 * (row + 2)) * Math.cos(x * 0.017 + row * 1.7));
+    const y = base - 4 - centre * noise * 120;
+    path += `C${x - 15},${previous.toFixed(1)} ${x - 15},${y.toFixed(1)} ${x},${y.toFixed(1)}`;
+    previous = y;
+  }
+  return path;
+}
 
 export default function OpengraphImage() {
   return new ImageResponse(
     (
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: '80px',
-          background: PLANE,
-          fontFamily: 'monospace',
-        }}
-      >
-        {/* Rejilla de fondo, como la del panel */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            backgroundImage: `linear-gradient(${LINE} 1px, transparent 1px), linear-gradient(90deg, ${LINE} 1px, transparent 1px)`,
-            backgroundSize: '44px 44px',
-          }}
-        />
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          <div
-            style={{
-              display: 'flex',
-              width: 18,
-              height: 18,
-              borderRadius: '50%',
-              background: ACCENT,
-              boxShadow: `0 0 24px ${ACCENT}`,
-            }}
-          />
-          <div style={{ display: 'flex', fontSize: 44, fontWeight: 700, color: ACCENT }}>
-            NetPulse
-          </div>
-          <div style={{ display: 'flex', fontSize: 26, color: MUTED }}>
-            {'// monitor de red'}
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            marginTop: 30,
-            fontSize: 34,
-            color: INK,
-            maxWidth: 900,
-            lineHeight: 1.3,
-          }}
-        >
-          Monitorización de red e infraestructura en tiempo real
-        </div>
-
-        <div style={{ display: 'flex', gap: 12, marginTop: 44 }}>
-          {PROTOCOLS.map((protocol) => (
-            <div
-              key={protocol}
-              style={{
-                display: 'flex',
-                padding: '10px 22px',
-                borderRadius: 4,
-                border: `1px solid ${LINE}`,
-                color: ACCENT,
-                fontSize: 22,
-                fontWeight: 600,
-                letterSpacing: 2,
-              }}
-            >
-              {protocol}
-            </div>
+      <div style={{ width: '100%', height: '100%', display: 'flex', background: '#2230f0', color: '#fff', position: 'relative' }}>
+        <svg width="1200" height="630" viewBox="0 0 1200 630" style={{ position: 'absolute', top: 0, left: 0 }}>
+          {Array.from({ length: 14 }, (_, row) => (
+            <path key={row} d={`${ridge(row)}V660H-30Z`} fill="#2230f0" stroke={row === 8 ? '#ffd43b' : '#fff'} strokeWidth="3" />
           ))}
-        </div>
-
-        <div style={{ display: 'flex', marginTop: 40, fontSize: 20, color: MUTED }}>
-          uptime · latencia · incidentes · certificados TLS · desfase NTP
+        </svg>
+        <div style={{ display: 'flex', flexDirection: 'column', padding: '56px 64px' }}>
+          <div style={{ display: 'flex', fontSize: 104, fontWeight: 700, letterSpacing: -4, lineHeight: 1 }}>NetPulse</div>
+          <div style={{ display: 'flex', fontSize: 34, marginTop: 14 }}>El pulso de 21 servicios de internet</div>
         </div>
       </div>
     ),
-    { ...size },
+    size,
   );
 }
