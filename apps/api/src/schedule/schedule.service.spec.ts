@@ -3,6 +3,7 @@ import type { SchedulerRegistry } from '@nestjs/schedule';
 import type { CheckRunner } from '@netpulse/checks';
 import type { ProbesService } from '../probes/probes.service';
 import type { Round, RoundsService } from '../probes/rounds.service';
+import type { RetentionService } from '../retention/retention.service';
 import type { ServicesService } from '../services/services.service';
 import { ScheduleService } from './schedule.service';
 
@@ -49,6 +50,9 @@ describe('ScheduleService', () => {
       {
         reportSilentProbes: jest.fn().mockResolvedValue(undefined),
       } as unknown as ProbesService,
+      {
+        purgeIfDue: jest.fn().mockResolvedValue(undefined),
+      } as unknown as RetentionService,
     );
   });
 
