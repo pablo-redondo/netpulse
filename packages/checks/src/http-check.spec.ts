@@ -179,4 +179,60 @@ describe('HttpCheckStrategy', () => {
     const outcome = await new HttpCheckStrategy().run('https://github.test');
     expect(outcome.errorMessage).toBe('getaddrinfo ENOTFOUND github.test');
   });
+
+  function mockFetchWithHeaders(
+    status: number,
+    headers: Record<string, string>,
+  ): jest.Mock {
+    return jest.fn().mockResolvedValue({
+      status,
+      text: () => Promise.resolve(''),
+      headers: { get: (name: string) => headers[name] ?? null },
+    });
+  }
+
+  it.each([
+    [429, {}],
+    [403, { 'x-ratelimit-remaining': '0' }],
+  ])(
+    'un %i por limite de peticiones no es una caida',
+    async (status, headers) => {
+      global.fetch = mockFetchWithHeaders(status, {
+        server: 'Varnish',
+        ...headers,
+      });
+
+      const outcome = await strategy.run('https://api.github.com');
+
+      expect(outcome.success).toBe(true);
+      expect(outcome.statusCode).toBe(status);
+      expect(outcome.details).toBe(
+        'Server: Varnish, Límite de peticiones alcanzado',
+      );
+    },
+  );
+
+  it('un 403 con peticiones disponibles si es un fallo', async () => {
+    global.fetch = mockFetchWithHeaders(403, { 'x-ratelimit-remaining': '12' });
+
+    const outcome = await strategy.run('https://api.github.com');
+
+    expect(outcome.success).toBe(false);
+  });
+
+  it('explica el motivo cuando fallan todas las direcciones del host', async () => {
+    const cause = new AggregateError([
+      new Error('connect ETIMEDOUT 192.0.2.1:443'),
+      new Error('connect ENETUNREACH 2001:db8::1:443'),
+    ]);
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new TypeError('fetch failed', { cause }));
+
+    const outcome = await strategy.run('https://wikipedia.org');
+
+    expect(outcome.errorMessage).toBe(
+      'connect ETIMEDOUT 192.0.2.1:443; connect ENETUNREACH 2001:db8::1:443',
+    );
+  });
 });

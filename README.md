@@ -25,14 +25,17 @@ que tiran tanto el seed de desarrollo como el de producción.
 | GitHub, Google, Cloudflare, GitHub API | HTTP | GET a la URL, mide el tiempo hasta la respuesta |
 | Wikipedia, DuckDuckGo | HTTP + contenido | Además del código, comprueba que el body contiene un texto concreto |
 | Cloudflare / Google / GitHub DNS | DNS | Resuelve un hostname preguntándole a un resolver público distinto |
-| GitHub TCP:443, Gmail SMTP TCP:587... | TCP | Abre un socket al puerto y lo cierra, sin hablar el protocolo de aplicación |
+| GitHub TCP:443, Gmail IMAP TCP:993... | TCP | Abre un socket al puerto y lo cierra, sin hablar el protocolo de aplicación |
 | Cloudflare / GitHub / Google / Docker Hub TLS | TLS | Abre un handshake TLS y mira cuántos días le quedan al certificado |
 | Cloudflare NTP, Google NTP | NTP | Cliente NTP propio por UDP: calcula el desfase entre el reloj local y el del servidor |
 
 Un check HTTP se da por bueno si el código es menor que 400 y, si el servicio
 tiene `expectedContent` configurado, si además el body contiene ese texto —útil
 para detectar una web que responde 200 pero sirve una página de error o un
-placeholder. Los de DNS y TCP no tienen código de estado: cuentan como
+placeholder. Hay una excepción: si el servicio contesta que se han hecho demasiadas
+peticiones (un 429, o el 403 con el contador a cero de GitHub), cuenta como
+correcto. Desde Render la IP se comparte con otros, así que pasa a menudo, y quien
+pide ir más despacio está en pie. Los de DNS y TCP no tienen código de estado: cuentan como
 correctos si la resolución devuelve al menos una dirección o si el socket
 llega a conectar. El de TLS falla si el certificado ya caducó o si le quedan
 menos de 14 días, para poder avisar antes de que caduque de verdad. El de NTP
