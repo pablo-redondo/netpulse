@@ -103,10 +103,11 @@ export const seedServices: SeedService[] = [
     target: '1.1.1.1:53',
     vlanGroup: VLAN_INFRA,
   },
+  // El 25, el 465 y el 587 no sirven: Render los bloquea en el plan gratuito.
   {
-    name: 'Gmail SMTP TCP:587',
+    name: 'Gmail IMAP TCP:993',
     type: CheckType.TCP,
-    target: 'smtp.gmail.com:587',
+    target: 'imap.gmail.com:993',
     vlanGroup: VLAN_INFRA,
   },
   {

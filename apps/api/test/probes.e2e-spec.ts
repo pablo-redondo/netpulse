@@ -525,6 +525,19 @@ describe('Sondas (e2e)', () => {
     });
   });
 
+  it('un servicio retirado deja de salir en el panel, pero conserva su ficha', async () => {
+    const [retired, ...rest] = services;
+    await prisma.monitoredService.update({
+      where: { id: retired },
+      data: { isActive: false },
+    });
+    const list = (await http().get('/services').expect(200)).body as {
+      id: string;
+    }[];
+    expect(list.map(({ id }) => id).sort()).toEqual([...rest].sort());
+    await http().get(`/services/${retired}`).expect(200);
+  });
+
   describe('informe de una caida', () => {
     const minutesAgo = (minutes: number) =>
       new Date(Date.now() - minutes * MINUTE);
