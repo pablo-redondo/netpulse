@@ -3,6 +3,7 @@ import type {
   Consensus,
   HourlyStat,
   Incident,
+  IncidentReport,
   MonitoredService,
   Probe,
   ServiceProbes,
@@ -77,6 +78,10 @@ export function getServiceIncidents(id: string, limit = 20): Promise<Incident[]>
 
 export function getRecentIncidents(limit = 20): Promise<Incident[]> {
   return getJson<Incident[]>(`/incidents/recent?limit=${limit}`);
+}
+
+export function getIncidentReport(id: string): Promise<IncidentReport> {
+  return getJson<IncidentReport>(`/incidents/${encodeURIComponent(id)}`);
 }
 
 export interface ServiceOverview {

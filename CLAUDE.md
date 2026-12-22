@@ -73,6 +73,9 @@ forth; `shared-types` keeps them from drifting silently.
   incident transitions). Blind and silent probes don't vote.
 - `incidents/incidents.service.ts` — `evaluate()` compares consensus with open
   incidents under a Postgres advisory lock. Nothing else writes `Incident`.
+- `incidents/incident-report.service.ts` — read-only reconstruction of an incident
+  from `CheckResult`. Depends on raw checks being kept: any future retention
+  policy must account for it.
 - `history/merge-hourly-stats.ts` — sums checks across probes but takes latency
   from a single reference probe; averaging locations would fake latency jumps.
 - `slowdowns/` — latency anomalies. `pace.ts` holds the pure rules (median + MAD

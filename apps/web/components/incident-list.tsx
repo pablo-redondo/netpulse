@@ -43,6 +43,15 @@ export function IncidentList({
                 </p>
               )}
               {incident.cause && <p className="quiet">{incident.cause}</p>}
+              <p>
+                <Link href={`/incidents/${incident.id}`} className="report-link">
+                  Ver qué pasó
+                  <span className="sr-only">
+                    {' '}
+                    en {incident.serviceName} el {formatDateTime(incident.startedAt)}
+                  </span>
+                </Link>
+              </p>
             </div>
           </li>
         );

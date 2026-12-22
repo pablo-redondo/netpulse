@@ -101,6 +101,12 @@ incidente cuando la mayoría de las sondas deja de ver un servicio y lo cierra
 cuando la mayoría lo recupera; mientras tanto, los fallos repetidos no crean
 nada nuevo. Cada incidente guarda quién lo confirmó y cuántas sondas votaban.
 
+Cada caída tiene además su informe (`/incidents/:id`): qué vio cada sonda minuto a
+minuto, en qué orden pasó todo, con qué errores y qué más se cayó a la vez. La
+duración se da como un intervalo, "entre 41 y 51 min". Midiendo cada cinco
+minutos no se sabe el segundo exacto en que empezó, solo que fue entre la última
+respuesta buena y el primer fallo.
+
 Si se configura `ALERT_WEBHOOK_URL` (un webhook entrante de Discord o Slack),
 `NotificationsService` manda un aviso al abrir y al resolver cada incidente.
 Sin esa variable, no pasa nada: es una función opcional, pensada para no ser
@@ -352,6 +358,7 @@ administración) va con credenciales y está más abajo.
 | `GET /probes` | Las sondas y su estado |
 | `GET /services/:id/slowdowns?limit=20` | Ralentizaciones de ese servicio |
 | `GET /slowdowns/recent?limit=20` | Las ralentizaciones más recientes de todos los servicios |
+| `GET /incidents/:id` | El informe de una caída: línea de tiempo por sonda, errores y coincidencias |
 | `GET /incidents/recent?limit=20` | Los incidentes más recientes de todos los servicios |
 
 `hours` admite hasta 720 (30 días) y `limit` hasta 100; por encima de eso se

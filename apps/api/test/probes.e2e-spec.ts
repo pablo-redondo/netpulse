@@ -6,6 +6,7 @@ import type {
   AgentConfig,
   AgentReceipt,
   Consensus,
+  IncidentReport,
   Probe,
   ServiceProbes,
   Slowdown,
@@ -520,6 +521,132 @@ describe('Sondas (e2e)', () => {
       );
       expect(await prisma.slowdown.count()).toBe(1);
       expect(sendAlert).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('informe de una caida', () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(Date.now() - minutes * MINUTE);
+
+    // Una caida de hace 60 a 30 min, medida cada 5 min. La sonda suelta tuvo
+    // un fallo propio antes, que no debe adelantar el comienzo.
+    async function pastIncident() {
+      const probes = [await register('A'), await register('B')];
+      const lone = await register('Suelta');
+      const rows = [...probes, lone].flatMap(({ id: probeId }) =>
+        Array.from({ length: 22 }, (_, i) => {
+          const minutes = 107 - i * 5;
+          const failed =
+            probeId === lone.id
+              ? minutes === 82
+              : minutes <= 62 && minutes >= 32;
+          return {
+            serviceId: services[0],
+            probeId,
+            roundId: `r${i}`,
+            timestamp: minutesAgo(minutes),
+            success: !failed,
+            errorMessage: failed ? 'ETIMEDOUT' : null,
+          };
+        }),
+      );
+      await prisma.checkResult.createMany({ data: rows });
+      return prisma.incident.create({
+        data: {
+          serviceId: services[0],
+          startedAt: minutesAgo(60),
+          resolvedAt: minutesAgo(26),
+          confirmedBy: ['A', 'B'],
+          witnesses: 3,
+        },
+      });
+    }
+
+    const reportOf = async (id: string) =>
+      (await http().get(`/incidents/${id}`).expect(200)).body as IncidentReport;
+
+    const ago = (date: string | null) =>
+      date && Math.round((Date.now() - Date.parse(date)) / MINUTE);
+
+    beforeEach(() => {
+      process.env.CHECK_INTERVAL_MS = String(5 * MINUTE);
+    });
+
+    it('acota el principio y el final con lo que se midio', async () => {
+      const report = await reportOf((await pastIncident()).id);
+      expect(ago(report.lastSuccessAt)).toBe(67);
+      expect(ago(report.firstFailureAt)).toBe(62);
+      expect(ago(report.lastFailureAt)).toBe(32);
+      expect(ago(report.recoveredAt)).toBe(27);
+      expect(report.errors).toEqual([
+        { message: 'ETIMEDOUT', count: 15, probes: ['A', 'B', 'Suelta'] },
+      ]);
+    });
+
+    it('coloca cada medida en su tramo', async () => {
+      const report = await reportOf((await pastIncident()).id);
+      expect(report.lanes.map((lane) => lane.probeName)).toEqual([
+        'A',
+        'B',
+        'Suelta',
+      ]);
+      const [lane] = report.lanes;
+      const failing = lane.slots.filter((slot) => slot.failed > 0);
+      expect(failing.reduce((sum, slot) => sum + slot.failed, 0)).toBe(7);
+      const start = Date.parse(report.from) + failing[0].index * report.slotMs;
+      const first = Date.parse(report.firstFailureAt ?? '');
+      expect(first).toBeGreaterThanOrEqual(start);
+      expect(first).toBeLessThan(start + report.slotMs);
+    });
+
+    it('no mezcla los fallos de la caida anterior', async () => {
+      const incident = await pastIncident();
+      await prisma.checkResult.create({
+        data: {
+          serviceId: services[0],
+          probeId: 'central',
+          timestamp: minutesAgo(90),
+          success: false,
+          errorMessage: 'de la anterior',
+        },
+      });
+      await prisma.incident.create({
+        data: {
+          serviceId: services[0],
+          startedAt: minutesAgo(95),
+          resolvedAt: minutesAgo(85),
+        },
+      });
+      const report = await reportOf(incident.id);
+      expect(report.errors.map((error) => error.message)).toEqual([
+        'ETIMEDOUT',
+      ]);
+    });
+
+    it('una caida de dias no devuelve miles de tramos', async () => {
+      const { id } = await pastIncident();
+      await prisma.incident.update({
+        where: { id },
+        data: { startedAt: minutesAgo(3 * 24 * 60) },
+      });
+      const report = await reportOf(id);
+      const span = Date.parse(report.to) - Date.parse(report.from);
+      expect(span / report.slotMs).toBeLessThanOrEqual(98);
+    });
+
+    it('señala lo que cayo a la vez, y da 404 si no existe', async () => {
+      const { id } = await pastIncident();
+      await prisma.incident.createMany({
+        data: [
+          { serviceId: services[1], startedAt: minutesAgo(57) },
+          { serviceId: services[2], startedAt: minutesAgo(10) },
+        ],
+      });
+      const report = await reportOf(id);
+      expect(report.related.map((item) => item.serviceId)).toEqual([
+        services[1],
+      ]);
+      await http().get('/incidents/no-existe').expect(404);
     });
   });
 });

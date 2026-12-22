@@ -9,7 +9,7 @@ import type { Incident as IncidentEntity } from '#prisma/client';
 // Identificador arbitrario del cerrojo de Postgres para evaluar incidentes.
 const EVALUATION_LOCK = 7_041;
 
-function toDto(
+export function toIncidentDto(
   incident: IncidentEntity & { service: { name: string } },
 ): Incident {
   return {
@@ -116,7 +116,7 @@ export class IncidentsService {
       orderBy: { startedAt: 'desc' },
       take: limit,
     });
-    return incidents.map(toDto);
+    return incidents.map(toIncidentDto);
   }
 
   async listRecent(limit: number) {
@@ -125,6 +125,6 @@ export class IncidentsService {
       orderBy: { startedAt: 'desc' },
       take: limit,
     });
-    return incidents.map(toDto);
+    return incidents.map(toIncidentDto);
   }
 }
