@@ -18,6 +18,8 @@ services:
     plan: free
     region: oregon
     branch: main
+    # Solo despliega commits con la CI en verde.
+    autoDeployTrigger: checksPass
     healthCheckPath: /
     buildCommand: >-
       corepack enable &&
