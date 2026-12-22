@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# Un push nuevo a la misma rama deja obsoleta la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    name: Lint y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@netpulse/api^..." build
+      - run: pnpm --filter @netpulse/api exec prisma generate
+      - run: pnpm lint
+      # El lint de la API corrige solo lo que puede; si ha tenido que tocar
+      # algo es que se subió sin pasar.
+      - run: git diff --exit-code
+      - run: pnpm test
+
+  web:
+    name: Build del frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # El mismo build que ejecuta Cloudflare, no solo el de Next.
+      - run: pnpm --filter @netpulse/web build:cf
+
+  e2e:
+    name: API contra Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: netpulse
+          POSTGRES_PASSWORD: netpulse
+          POSTGRES_DB: netpulse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U netpulse"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://netpulse:netpulse@localhost:5432/netpulse
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @netpulse/api build
+      # Todas las migraciones desde cero, y que el esquema resultante sea
+      # exactamente el de schema.prisma.
+      - run: pnpm --filter @netpulse/api prisma:migrate
+      - run: pnpm --filter @netpulse/api exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: pnpm --filter @netpulse/api test:e2e
