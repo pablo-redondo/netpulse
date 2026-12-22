@@ -2,13 +2,26 @@ import Link from 'next/link';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { LatencyScale } from '@/components/latency-scale';
 import { RangeFilter, parseRange, rangePhrase } from '@/components/range-filter';
-import { Ridgeline } from '@/components/ridgeline';
 import { ServiceDirectory } from '@/components/service-directory';
+import { SwitchPanel } from '@/components/switch-panel';
 import { ApiUnavailableError, getDashboard, type ServiceOverview } from '@/lib/api';
-import { formatCount, formatUptime, stateOf, type ServiceState } from '@/lib/format';
-import { condense, toBuckets } from '@/lib/series';
+import {
+  formatCount,
+  formatRelative,
+  formatUptime,
+  joinNames,
+  stateOf,
+  type ServiceState,
+} from '@/lib/format';
+import { toBuckets } from '@/lib/series';
 
-const SEVERITY: Record<ServiceState, number> = { down: 0, unstable: 1, unknown: 2, up: 3 };
+const SEVERITY: Record<ServiceState, number> = {
+  down: 0,
+  unstable: 1,
+  slow: 2,
+  unknown: 3,
+  up: 4,
+};
 
 export default async function DashboardPage(props: PageProps<'/'>) {
   const hours = parseRange((await props.searchParams).hours);
@@ -21,17 +34,19 @@ export default async function DashboardPage(props: PageProps<'/'>) {
     throw error;
   }
 
-  const services = overviews.map(({ service, latest, consensus, uptime, history }) => ({
+  const services = overviews.map(({ service, latest, consensus, uptime, history, slowdown }) => ({
     id: service.id,
     name: service.name,
     target: service.target,
     type: service.type,
-    state: stateOf(latest, uptime.uptimePercent, consensus),
+    state: stateOf(latest, uptime.uptimePercent, consensus, slowdown),
     uptime: uptime.uptimePercent,
     latency: latest?.latencyMs ?? null,
     buckets: toBuckets(history, hours),
   }));
   const down = services.filter((service) => service.state === 'down');
+  const slow = services.filter((service) => service.state === 'slow');
+  const newest = overviews.map(({ latest }) => latest?.timestamp ?? '').sort().at(-1);
   const checks = overviews.reduce((sum, o) => sum + o.uptime.totalChecks, 0);
   const correct = overviews.reduce((sum, o) => sum + o.uptime.successChecks, 0);
 
@@ -55,6 +70,8 @@ export default async function DashboardPage(props: PageProps<'/'>) {
                     .{' '}
                   </>
                 )}
+                {slow.length > 0 &&
+                  `${slow.length === 1 ? 'Va más lento' : 'Van más lentos'} de lo normal: ${joinNames(slow.map((service) => service.name))}. `}
                 {checks > 0
                   ? `${formatUptime((correct / checks) * 100)} de ${formatCount(checks)} comprobaciones correctas en ${rangePhrase(hours)}.`
                   : `Todavía no hay comprobaciones en ${rangePhrase(hours)}.`}
@@ -63,15 +80,14 @@ export default async function DashboardPage(props: PageProps<'/'>) {
             </div>
           </div>
           {services.length > 0 && (
-            <Ridgeline
+            <SwitchPanel
               hours={hours}
-              traces={services.map(({ id, name, state, latency, buckets }) => ({
-                id,
-                name,
-                state,
-                latest: latency,
-                buckets,
-              }))}
+              ports={services}
+              summary={[
+                ['Responden', `${services.length - down.length} de ${services.length}`],
+                ['Correctas', checks > 0 ? formatUptime((correct / checks) * 100) : '—'],
+                ['Última', newest ? formatRelative(newest) : '—'],
+              ]}
             />
           )}
         </div>
@@ -81,11 +97,13 @@ export default async function DashboardPage(props: PageProps<'/'>) {
         <>
           <section className="section wrap">
             <h2>Servicios</h2>
+            <p className="lead">
+              La gráfica es la latencia de cada uno en {rangePhrase(hours)}, a su propia escala. Los
+              huecos son horas sin medir.
+            </p>
             <ServiceDirectory
               hours={hours}
-              rows={[...services]
-                .sort((a, b) => SEVERITY[a.state] - SEVERITY[b.state])
-                .map((service) => ({ ...service, buckets: condense(service.buckets, 42) }))}
+              rows={[...services].sort((a, b) => SEVERITY[a.state] - SEVERITY[b.state])}
             />
           </section>
 

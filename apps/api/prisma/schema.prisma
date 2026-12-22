@@ -30,6 +30,7 @@ model MonitoredService {
   results     CheckResult[]
   hourlyStats HourlyStat[]
   incidents   Incident[]
+  slowdowns   Slowdown[]
   votes       Vote[]
 
   @@index([isActive])
@@ -114,6 +115,23 @@ model Incident {
   witnesses   Int              @default(1)
 
   @@index([serviceId, resolvedAt])
+  @@index([startedAt(sort: Desc)])
+}
+
+// Tramo en el que un servicio responde, pero mucho mas lento de lo que es normal
+// en el. Va aparte de Incident porque no es una caida: no resta disponibilidad.
+model Slowdown {
+  id          String           @id @default(cuid())
+  serviceId   String
+  service     MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  startedAt   DateTime
+  endedAt     DateTime?
+  typicalMs   Float
+  peakMs      Float
+  confirmedBy String[]
+  witnesses   Int
+
+  @@index([serviceId, endedAt])
   @@index([startedAt(sort: Desc)])
 }
 

@@ -8,6 +8,7 @@ import type {
   Consensus,
   Probe,
   ServiceProbes,
+  Slowdown,
 } from '@netpulse/shared-types';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -376,6 +377,149 @@ describe('Sondas (e2e)', () => {
         state: 'down',
         votes: [{ probeId: 'central' }],
       });
+    });
+  });
+
+  describe('ralentizaciones', () => {
+    // Dos dias de historico a 20 ms, terminando hace dos horas.
+    async function withHistory(...probeIds: string[]) {
+      const hour = 60 * MINUTE;
+      const now = Math.floor(Date.now() / hour) * hour;
+      await prisma.hourlyStat.createMany({
+        data: probeIds.flatMap((probeId) =>
+          services.flatMap((serviceId) =>
+            Array.from({ length: 48 }, (_, i) => ({
+              serviceId,
+              probeId,
+              hourBucket: new Date(now - (i + 2) * hour),
+              totalChecks: 12,
+              successChecks: 12,
+              latencyChecks: 12,
+              avgLatencyMs: 20 + (i % 3),
+            })),
+          ),
+        ),
+      });
+    }
+
+    // Tres rondas seguidas; los servicios indicados tardan `latencyMs`.
+    function paced(slow: string[], latencyMs = 400, failing: string[] = []) {
+      return [11, 6, 1].map((minutesAgo) => {
+        const item = round(failing, minutesAgo);
+        for (const check of item.checks) {
+          if (check.success && slow.includes(check.serviceId)) {
+            check.latencyMs = latencyMs;
+          }
+        }
+        return item;
+      });
+    }
+
+    beforeEach(() => {
+      process.env.CHECK_INTERVAL_MS = String(5 * MINUTE);
+    });
+
+    it('avisa una vez, no cuenta como caida y se cierra al normalizarse', async () => {
+      const { id, token } = await register('Casa');
+      await withHistory(id);
+      await send(token, ...paced([services[0]]));
+
+      const [slowdown] = await prisma.slowdown.findMany();
+      expect(slowdown).toMatchObject({
+        serviceId: services[0],
+        peakMs: 400,
+        confirmedBy: ['Casa'],
+        witnesses: 1,
+      });
+      expect(slowdown.typicalMs).toBeCloseTo(21);
+      expect(await prisma.incident.count()).toBe(0);
+      expect(sendAlert).toHaveBeenCalledTimes(1);
+      expect(sendAlert).toHaveBeenLastCalledWith(
+        expect.stringContaining('400 ms, cuando lo normal son 21 ms'),
+      );
+
+      const dashboard = (await http().get('/dashboard').expect(200)).body as {
+        service: { id: string };
+        slowdown: Slowdown | null;
+      }[];
+      expect(
+        dashboard
+          .filter((item) => item.slowdown)
+          .map((item) => item.service.id),
+      ).toEqual([services[0]]);
+
+      await prisma.checkResult.deleteMany();
+      await prisma.vote.deleteMany();
+      await send(token, ...paced([]));
+      const list = (await http().get('/slowdowns/recent').expect(200))
+        .body as Slowdown[];
+      expect(list).toHaveLength(1);
+      expect(list[0].endedAt).not.toBeNull();
+      expect(sendAlert).toHaveBeenCalledTimes(2);
+    });
+
+    it('sin historico no opina', async () => {
+      const { token } = await register('Casa');
+      await send(token, ...paced([services[0]]));
+      expect(await prisma.slowdown.count()).toBe(0);
+    });
+
+    it('si a la sonda le va lento casi todo, la lenta es ella', async () => {
+      const { id, token } = await register('Casa');
+      await withHistory(id);
+      await send(token, ...paced(services));
+      expect(await prisma.slowdown.count()).toBe(0);
+    });
+
+    it('lento solo desde una de tres no se da por bueno', async () => {
+      const probes = [
+        await register('A'),
+        await register('B'),
+        await register('C'),
+      ];
+      await withHistory(...probes.map((probe) => probe.id));
+      await send(probes[0].token, ...paced([]));
+      await send(probes[1].token, ...paced([]));
+      await send(probes[2].token, ...paced([services[0]]));
+      expect(await prisma.slowdown.count()).toBe(0);
+    });
+
+    it('medidas separadas por horas no cuentan como seguidas', async () => {
+      const { id, token } = await register('Casa');
+      await withHistory(id);
+      const [first, second, last] = paced([services[0]]);
+      const hoursAgo = (hours: number) =>
+        new Date(Date.now() - hours * 60 * MINUTE).toISOString();
+      first.measuredAt = hoursAgo(9);
+      second.measuredAt = hoursAgo(5);
+      await send(token, first, second, last);
+      expect(await prisma.slowdown.count()).toBe(0);
+    });
+
+    it('si acaba cayendose, pasa a ser una caida y solo avisa de eso', async () => {
+      const { id, token } = await register('Casa');
+      await withHistory(id);
+      await send(token, ...paced([services[0]]));
+      sendAlert.mockClear();
+      await send(token, round([services[0]], 0));
+
+      expect((await prisma.slowdown.findFirstOrThrow()).endedAt).not.toBeNull();
+      expect(await prisma.incident.count()).toBe(1);
+      expect(sendAlert).toHaveBeenCalledTimes(1);
+      expect(sendAlert).toHaveBeenLastCalledWith(
+        expect.stringContaining('no responde'),
+      );
+    });
+
+    it('entregas simultaneas abren una sola', async () => {
+      const { id, token } = await register('Casa');
+      await withHistory(id);
+      const rounds = paced([services[0]]);
+      await Promise.all(
+        Array.from({ length: 5 }, () => send(token, ...rounds)),
+      );
+      expect(await prisma.slowdown.count()).toBe(1);
+      expect(sendAlert).toHaveBeenCalledTimes(1);
     });
   });
 });

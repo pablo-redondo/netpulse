@@ -3,6 +3,7 @@ import { DashboardService } from './dashboard.service';
 import { decide } from '../consensus/consensus';
 import type { ConsensusService } from '../consensus/consensus.service';
 import type { ServicesService } from '../services/services.service';
+import type { SlowdownsService } from '../slowdowns/slowdowns.service';
 import type { HistoryService } from '../history/history.service';
 
 function fakeService(id: string, name: string): MonitoredService {
@@ -49,6 +50,9 @@ describe('DashboardService', () => {
       {
         getAll: jest.fn().mockResolvedValue(new Map()),
       } as unknown as ConsensusService,
+      {
+        listOpen: jest.fn().mockResolvedValue([{ id: 's', serviceId: 'b' }]),
+      } as unknown as SlowdownsService,
     );
   });
 
@@ -61,6 +65,8 @@ describe('DashboardService', () => {
     expect(result[0].consensus).toEqual(decide([]));
     expect(result[0].uptime.hours).toBe(24);
     expect(result[0].history).toEqual([]);
+    expect(result[0].slowdown).toBeNull();
+    expect(result[1].slowdown?.id).toBe('s');
   });
 
   it('pide el historico de cada servicio con la ventana de horas recibida', async () => {

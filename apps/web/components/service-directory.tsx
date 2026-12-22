@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { AvailabilityStrip } from '@/components/availability-strip';
+import { Sparkline } from '@/components/sparkline';
 import { StateMark } from '@/components/state-mark';
 import { formatLatency, formatUptime, type ServiceState } from '@/lib/format';
 import type { Bucket } from '@/lib/series';
@@ -56,9 +56,9 @@ export function ServiceDirectory({ rows, hours }: { rows: DirectoryRow[]; hours:
                 </span>
               </span>
               <StateMark state={row.state} />
-              <AvailabilityStrip
+              <Sparkline
                 buckets={row.buckets}
-                label={`Disponibilidad por tramos: ${formatUptime(row.uptime)} en total`}
+                label={`Latencia en la ventana. Disponibilidad: ${formatUptime(row.uptime)}`}
               />
               <span className="directory-number" title="Disponibilidad en la ventana">
                 {formatUptime(row.uptime)}

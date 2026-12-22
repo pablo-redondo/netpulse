@@ -4,11 +4,13 @@ import type {
   Consensus,
   HourlyStat,
   MonitoredService,
+  Slowdown,
   UptimeSummary,
 } from '@netpulse/shared-types';
 import { decide } from '../consensus/consensus';
 import { ConsensusService } from '../consensus/consensus.service';
 import { ServicesService } from '../services/services.service';
+import { SlowdownsService } from '../slowdowns/slowdowns.service';
 import { HistoryService } from '../history/history.service';
 
 export interface ServiceOverview {
@@ -17,6 +19,8 @@ export interface ServiceOverview {
   consensus: Consensus;
   uptime: UptimeSummary;
   history: HourlyStat[];
+  /** Ralentizacion en curso, si la hay. */
+  slowdown: Slowdown | null;
 }
 
 // Ensambla en el servidor lo que antes montaba el frontend con 1 + N*3
@@ -35,12 +39,14 @@ export class DashboardService {
     private readonly servicesService: ServicesService,
     private readonly historyService: HistoryService,
     private readonly consensusService: ConsensusService,
+    private readonly slowdownsService: SlowdownsService,
   ) {}
 
   async getOverview(hours: number): Promise<ServiceOverview[]> {
-    const [services, consensusByService] = await Promise.all([
+    const [services, consensusByService, slowdowns] = await Promise.all([
       this.servicesService.findAll(),
       this.consensusService.getAll(),
+      this.slowdownsService.listOpen(),
     ]);
 
     return Promise.all(
@@ -51,7 +57,9 @@ export class DashboardService {
           this.historyService.getUptime(service.id, hours),
           this.historyService.getLatencyHistory(service.id, hours),
         ]);
-        return { service, latest, consensus, uptime, history };
+        const slowdown =
+          slowdowns.find((item) => item.serviceId === service.id) ?? null;
+        return { service, latest, consensus, uptime, history, slowdown };
       }),
     );
   }

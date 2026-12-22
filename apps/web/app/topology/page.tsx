@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ApiUnavailable } from '@/components/api-unavailable';
-import { MetroMap } from '@/components/metro-map';
+import { Rack } from '@/components/rack';
 import { ApiUnavailableError, getDashboard, type ServiceOverview } from '@/lib/api';
 
 export const metadata: Metadata = { title: 'Topología' };
@@ -18,17 +18,17 @@ export default async function TopologyPage() {
     <section className="hero is-full">
       <div className="wrap">
         <div className="hero-head">
-          <h1>La red como un plano de metro</h1>
-          {/* El aviso va antes del plano: hay que saber qué se está viendo
+          <h1>La red, en un rack</h1>
+          {/* El aviso va antes del dibujo: hay que saber qué se está viendo
               antes de interpretarlo. */}
           <div className="hero-side">
             <p>
               Las VLAN, las subredes y el router son ilustrativos y están asignados a mano:
-              NetPulse no escanea ni descubre redes. El estado de cada estación sí es real.
+              NetPulse no escanea ni descubre redes. El estado de cada puerto sí es real.
             </p>
           </div>
         </div>
-        <MetroMap overviews={overviews} />
+        <Rack overviews={overviews} />
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import type { LatencyBaseline } from '@netpulse/shared-types';
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatDateTime, formatLatency, formatTick } from '@/lib/format';
 import { bucketState, type Bucket } from '@/lib/series';
@@ -15,7 +16,15 @@ function niceTicks(max: number): number[] {
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => Number((i * step).toFixed(3)));
 }
 
-export function LatencyChart({ buckets, hours }: { buckets: Bucket[]; hours: number }) {
+export function LatencyChart({
+  buckets,
+  hours,
+  baseline,
+}: {
+  buckets: Bucket[];
+  hours: number;
+  baseline: LatencyBaseline | null;
+}) {
   const [active, setActive] = useState<number | null>(null);
 
   const { ticks, top, segments, singles } = useMemo(() => {
@@ -76,10 +85,27 @@ export function LatencyChart({ buckets, hours }: { buckets: Bucket[]; hours: num
 
   const left = (i: number) => ((i + 0.5) / buckets.length) * 100;
   const y = (latency: number) => 100 - (latency / top) * 100;
+  // El límite solo se dibuja si cabe: estirar la escala para enseñarlo
+  // aplastaría la curva.
+  const norms = baseline
+    ? [
+        { label: 'Lo normal,', value: baseline.typicalMs, limit: false },
+        { label: 'Lento a partir de', value: baseline.limitMs, limit: true },
+      ].filter((norm) => norm.value < top)
+    : [];
   const selected = active === null ? null : buckets[active];
 
   return (
     <div className="chart">
+      {norms.length > 0 && (
+        <p className="chart-legend">
+          {norms.map((norm) => (
+            <span key={norm.label} className={norm.limit ? 'is-limit' : undefined}>
+              {norm.label} {formatLatency(norm.value)}
+            </span>
+          ))}
+        </p>
+      )}
       <div
         className="chart-plot"
         tabIndex={0}
@@ -104,6 +130,13 @@ export function LatencyChart({ buckets, hours }: { buckets: Bucket[]; hours: num
             </g>
           ))}
         </svg>
+        {norms.map((norm) => (
+          <span
+            key={norm.label}
+            className={norm.limit ? 'chart-norm is-limit' : 'chart-norm'}
+            style={{ top: `${y(norm.value)}%` }}
+          />
+        ))}
         {singles.map((i) => (
           <span
             key={i}

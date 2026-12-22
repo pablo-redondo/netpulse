@@ -1,4 +1,4 @@
-import { Flatline } from '@/components/flatline';
+import { IdleSwitch } from '@/components/port';
 
 export default function Loading() {
   return (
@@ -6,10 +6,10 @@ export default function Loading() {
       <div className="wrap">
         <div className="hero-head">
           <p className="hero-title" role="status">
-            Escuchando la red
+            Encendiendo el switch
           </p>
         </div>
-        <Flatline />
+        <IdleSwitch />
       </div>
     </section>
   );

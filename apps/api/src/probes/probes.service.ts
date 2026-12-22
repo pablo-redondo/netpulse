@@ -23,6 +23,7 @@ import {
 import { latencyReference } from '../history/merge-hourly-stats';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { baselineKey, BaselineService } from '../slowdowns/baseline.service';
 import { ServicesService } from '../services/services.service';
 
 // Un hash rapido basta porque el token son 32 bytes aleatorios: no hay
@@ -50,6 +51,7 @@ export class ProbesService implements OnModuleInit {
     private readonly services: ServicesService,
     private readonly consensus: ConsensusService,
     private readonly notifications: NotificationsService,
+    private readonly baselines: BaselineService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -131,13 +133,14 @@ export class ProbesService implements OnModuleInit {
   /** Como ve un servicio cada sonda. */
   async forService(serviceId: string, hours: number): Promise<ServiceProbes> {
     const since = new Date(Date.now() - hours * 60 * 60 * 1000);
-    const [probes, consensus, votes, stats] = await Promise.all([
+    const [probes, consensus, votes, stats, baselines] = await Promise.all([
       this.list(),
       this.consensus.getForService(serviceId),
       this.prisma.vote.findMany({ where: { serviceId } }),
       this.prisma.hourlyStat.findMany({
         where: { serviceId, hourBucket: { gte: since } },
       }),
+      this.baselines.load([serviceId]),
     ]);
     const reference = latencyReference(stats);
 
@@ -173,6 +176,7 @@ export class ProbesService implements OnModuleInit {
                 latencyChecks
               : null,
           isLatencyReference: probe.id === reference,
+          baseline: baselines.get(baselineKey(serviceId, probe.id)) ?? null,
         };
       }),
     };

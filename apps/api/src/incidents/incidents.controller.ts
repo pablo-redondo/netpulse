@@ -1,13 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ServicesService } from '../services/services.service';
 import { IncidentsService } from './incidents.service';
-
-const DEFAULT_LIMIT = 20;
-
-function parseLimit(limitParam?: string): number | undefined {
-  const parsed = Number(limitParam);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : undefined;
-}
+import { parseLimit } from './parse-limit';
 
 @Controller()
 export class IncidentsController {
@@ -22,16 +16,11 @@ export class IncidentsController {
     @Query('limit') limitParam?: string,
   ) {
     await this.servicesService.findOne(id);
-    return this.incidentsService.listForService(
-      id,
-      parseLimit(limitParam) ?? DEFAULT_LIMIT,
-    );
+    return this.incidentsService.listForService(id, parseLimit(limitParam));
   }
 
   @Get('incidents/recent')
   listRecent(@Query('limit') limitParam?: string) {
-    return this.incidentsService.listRecent(
-      parseLimit(limitParam) ?? DEFAULT_LIMIT,
-    );
+    return this.incidentsService.listRecent(parseLimit(limitParam));
   }
 }

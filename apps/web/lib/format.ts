@@ -1,6 +1,6 @@
-import type { CheckResult, Consensus } from '@netpulse/shared-types';
+import type { CheckResult, Consensus, Slowdown } from '@netpulse/shared-types';
 
-export type ServiceState = 'up' | 'unstable' | 'down' | 'unknown';
+export type ServiceState = 'up' | 'slow' | 'unstable' | 'down' | 'unknown';
 
 // Umbral por debajo del cual un servicio que ahora responde se considera
 // inestable: sigue en pie, pero ha fallado lo suficiente en la ventana como
@@ -15,6 +15,7 @@ export function stateOf(
   latest: CheckResult | null,
   uptimePercent: number | null = null,
   consensus?: Consensus,
+  slowdown?: Slowdown | null,
 ): ServiceState {
   if (!latest) return 'unknown';
   // Con sondas votando manda la mayoría. Si ninguna puede votar (el backend
@@ -22,6 +23,7 @@ export function stateOf(
   if (consensus?.state === 'down') return 'down';
   if (consensus?.state === 'split') return 'unstable';
   if (!latest.success) return 'down';
+  if (slowdown) return 'slow';
   if (uptimePercent !== null && uptimePercent < UNSTABLE_UPTIME_THRESHOLD) {
     return 'unstable';
   }
@@ -32,6 +34,7 @@ export function stateOf(
 export function worstState(states: ServiceState[]): ServiceState {
   if (states.includes('down')) return 'down';
   if (states.includes('unstable')) return 'unstable';
+  if (states.includes('slow')) return 'slow';
   if (states.every((state) => state === 'unknown')) return 'unknown';
   return 'up';
 }
@@ -116,4 +119,9 @@ export function splitVlanGroup(vlanGroup: string): {
   const match = /^(.*?)\s*\(([^)]+)\)\s*$/.exec(vlanGroup);
   if (!match) return { label: vlanGroup, cidr: null };
   return { label: match[1], cidr: match[2] };
+}
+
+/** Quita del nombre la IP entre paréntesis, que no cabe en una etiqueta. */
+export function shortName(name: string): string {
+  return name.replace(/\s*\([\d.]+\)$/, '');
 }

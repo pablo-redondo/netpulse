@@ -10,6 +10,7 @@ import { LatencyChart } from '@/components/latency-chart';
 import { ProbeViews } from '@/components/probe-views';
 import { ProtocolExchange } from '@/components/protocol-exchange';
 import { RangeFilter, parseRange, rangePhrase } from '@/components/range-filter';
+import { SlowdownList } from '@/components/slowdown-list';
 import { StateMark } from '@/components/state-mark';
 import {
   ApiUnavailableError,
@@ -18,6 +19,7 @@ import {
   getService,
   getServiceIncidents,
   getServiceProbes,
+  getSlowdowns,
   getStatus,
   getUptime,
 } from '@/lib/api';
@@ -57,6 +59,7 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
       // La web y la API se despliegan por separado: si esta aún no conoce las
       // sondas, la página sale igualmente, sin esa sección.
       getServiceProbes(id, hours).catch(() => null),
+      getSlowdowns(10, id),
     ]);
   } catch (error) {
     if (!(error instanceof ApiUnavailableError)) throw error;
@@ -64,9 +67,11 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
     if (error.cause instanceof Error && error.cause.message.startsWith('404')) notFound();
     return <ApiUnavailable />;
   }
-  const [service, latest, uptime, history, checks, incidents, views] = data;
+  const [service, latest, uptime, history, checks, incidents, views, slowdowns] = data;
 
-  const state = stateOf(latest, uptime.uptimePercent, views?.consensus);
+  const slowdown = slowdowns.find((item) => item.endedAt === null);
+  const state = stateOf(latest, uptime.uptimePercent, views?.consensus, slowdown);
+  const baseline = views?.probes.find((view) => view.isLatencyReference)?.baseline ?? null;
   const measured = history.filter((stat) => stat.avgLatencyMs !== null);
   const typical = median(measured.map((stat) => stat.avgLatencyMs as number));
   const slowest = measured.reduce<(typeof measured)[number] | null>(
@@ -99,7 +104,7 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
               <RangeFilter basePath={`/services/${service.id}`} hours={hours} />
             </div>
           </div>
-          <LatencyChart buckets={toBuckets(history, hours)} hours={hours} />
+          <LatencyChart buckets={toBuckets(history, hours)} hours={hours} baseline={baseline} />
         </div>
       </section>
 
@@ -152,6 +157,8 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
         <div>
           <h2>Caídas</h2>
           <IncidentList incidents={incidents} />
+          <h2 className="stacked">Ralentizaciones</h2>
+          <SlowdownList slowdowns={slowdowns} />
         </div>
       </section>
     </>

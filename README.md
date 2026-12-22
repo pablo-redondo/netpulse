@@ -156,6 +156,36 @@ puede informar sobre los servicios que ya existen, nunca añadir un destino. Lo
 que sí podría hacer un token robado es mentir, y por eso una sola sonda no basta
 para abrir un incidente en cuanto hay otras votando.
 
+## Cuando no se cae, pero va fatal
+
+Un servicio que tarda diez veces más de lo normal cuenta como disponible, y sin
+embargo algo le pasa. Poner un límite fijo no sirve: 200 ms es normal para una
+página y una barbaridad para un NTP. Así que cada servicio se compara consigo
+mismo.
+
+**Qué es lo normal.** Las dos últimas semanas de ese servicio, desde esa misma
+sonda. Uso la mediana y la desviación absoluta mediana en vez de la media y la
+desviación típica, porque un solo pico de cinco segundos infla estas dos hasta
+que nada vuelve a parecer lento. Se calcula sobre logaritmos, ya que la latencia
+tiene un suelo pero no un techo. Con menos de doce horas de histórico no opina.
+
+**Cuándo salta.** Tres medidas seguidas por encima del límite, que además tiene
+que ser al menos el doble de lo normal y 50 ms más. Para darlo por terminado hay
+que bajar claramente, no rozar el límite, o un servicio en la frontera estaría
+abriendo y cerrando todo el rato.
+
+**Quién decide.** La mayoría de las sondas, igual que con las caídas. Y si a una
+sonda le va lento casi todo, la lenta es su conexión, así que no opina.
+
+Lo peor que le puede pasar a algo así es avisar por nada, porque lo acabas
+ignorando. Hay un test que simula 21 servicios durante 30 días, con ruido, ritmo
+de día y noche y picos sueltos, y exige cero falsas alarmas. Son datos
+simulados: en la red de verdad puede haber casos que no se me han ocurrido.
+
+Una limitación: el agente no conoce el histórico, así que no puede avisar al
+momento de que algo va lento, solo de que ha caído. Lo que vea él se sabe en su
+siguiente entrega, como mucho una hora después.
+
 ## La vista de topología es ilustrativa
 
 Esto conviene dejarlo claro antes de que nadie se lleve una impresión
@@ -170,7 +200,7 @@ otras empresas, y ponerse a escanear infraestructura ajena no es algo que se
 haga.
 
 Lo que sí es real en ese diagrama es el estado de cada nodo, que sale de las
-comprobaciones que el scheduler ha hecho de verdad. Si una estación
+comprobaciones que el scheduler ha hecho de verdad. Si un puerto
 está caída o inestable, se marca con su color y su símbolo.
 
 La vista está ahí porque agrupar servicios por segmento y ver de un vistazo qué
@@ -236,6 +266,9 @@ mucho histórico.
 `Probe` es cada punto de medida, y `Vote` lo último que cada sonda ha visto de
 cada servicio. `Vote` se podría deducir de `CheckResult`, pero esa tabla no para
 de crecer y el consenso se consulta en cada carga del panel.
+
+`Slowdown` son los tramos en los que un servicio iba mucho más lento de lo
+normal. Va aparte de `Incident` porque no resta disponibilidad.
 
 `Incident` no la escribe nadie a mano: la mantiene `IncidentsService` a partir
 de lo que decide el consenso
@@ -317,6 +350,8 @@ administración) va con credenciales y está más abajo.
 | `GET /services/:id/incidents?limit=20` | Incidentes (caídas) de ese servicio |
 | `GET /services/:id/probes?hours=24` | Cómo ve ese servicio cada sonda, y qué decide el consenso |
 | `GET /probes` | Las sondas y su estado |
+| `GET /services/:id/slowdowns?limit=20` | Ralentizaciones de ese servicio |
+| `GET /slowdowns/recent?limit=20` | Las ralentizaciones más recientes de todos los servicios |
 | `GET /incidents/recent?limit=20` | Los incidentes más recientes de todos los servicios |
 
 `hours` admite hasta 720 (30 días) y `limit` hasta 100; por encima de eso se
@@ -356,52 +391,52 @@ endpoint **no acepta datos del cliente**: siembra el catálogo fijo de
 
 El panel tiene cinco pantallas: el listado de servicios, el detalle de cada
 uno, la topología, las sondas y una página de estado (`/status`) pensada para compartir,
-que tiñe la cabecera de azul, amarillo o coral según cómo estén las cosas.
+cuya cabecera cambia a ámbar o rojo según cómo estén las cosas.
 
-Lo primero que se ve es una gráfica de crestas con los 21 servicios apilados.
-La altura de cada línea no va en milisegundos, sino en relación con lo que ese
-servicio tarda normalmente. Si fuese en absoluto, un NTP de 9 ms saldría plano
-al lado de un HTTP de 200 y no se vería nunca cuándo va mal. Los valores
-reales salen al pasar el ratón o al llegar con el tabulador.
+Lo primero que se ve es el frontal de un switch, con un puerto RJ45 por servicio
+agrupados por protocolo. Con el cable puesto, responde; con el puerto vacío y el
+LED en rojo, está caído. El LED de la derecha parpadea como el de actividad de un
+switch real, y más despacio cuanta más latencia tiene el servicio. Al señalar un
+puerto, o llegar con el tabulador, la pantalla enseña sus datos.
 
 Los huecos también se dibujan. En el plan gratuito de Render el backend se
 duerme cuando no entra nadie, así que hay horas sin una sola medición. Unir
 los puntos por encima del hueco quedaría más bonito, pero sería inventarse
-datos: en las crestas la línea baja a cero, en el detalle se corta y en las
+datos: en las gráficas queda el hueco y en las
 tiras de disponibilidad queda una raya fina.
 
 En el detalle de cada servicio hay además un diagrama de lo que se envía y se
 recibe en esa comprobación, distinto para cada protocolo. Si la última falló,
 enseña el error de verdad y no los pasos que no llegaron a ocurrir.
 
-La topología está dibujada como un plano de metro: una línea por VLAN, una
-estación por servicio y el router como intercambiador. En móvil el mismo plano
-se recorre en vertical.
+La topología es un rack: el router arriba y un switch por VLAN, cada uno con su
+latiguillo de un color. En móvil los switches van uno debajo de otro.
 
 El botón "Descargar histórico en CSV" baja el histórico por horas del rango
 elegido. Como la URL del backend no se expone al navegador, lo sirve un route
 handler de Next.js que hace de proxy.
 
-### El color, y por qué lo sano no lo lleva
+### El aspecto
 
-La idea es una sola: lo que funciona no llama la atención. Sobre el azul de la
-cabecera, un servicio sano es una línea blanca más. El amarillo y el coral
-solo aparecen cuando algo falla, así que si ves color, hay algo que mirar.
+Todo sale de un armario de comunicaciones: chapa pintada, etiquetas de
+rotuladora, cables de colores, una pantalla de caracteres y gráficas en verde
+como las de MRTG. Los LED usan los colores que tendrían en un equipo de verdad:
+verde, ámbar y rojo.
 
-El estado tampoco se comunica nunca solo con color. Cada uno tiene su silueta
-(disco, triángulo, aspa) y su texto, en las tiras un fallo es también más alto
+El estado no se comunica nunca solo con color, que verde y rojo son justo los dos
+que más gente confunde. Cada uno tiene su silueta
+(disco, reloj de arena, triángulo, aspa) y su texto, en las tiras un fallo es también más alto
 que lo que va bien, y la gráfica del detalle tiene debajo los mismos datos en
 tabla. Un valor que solo se lee pasando el ratón es un valor que hay gente que
 no va a poder leer.
 
 Los tres colores de estado están comprobados con un script en cada uno de los
-tres fondos donde aparecen (el azul, el claro y el oscuro), simulando
-protanopia, deuteranopia y tritanopia. El peor par queda en ΔE 9,8, por encima
+tres fondos donde aparecen (el petróleo, el claro y el oscuro), simulando
+protanopia, deuteranopia y tritanopia. El peor par queda en ΔE 9,1, por encima
 del mínimo de 8, y todos pasan de 3:1 de contraste con su fondo.
 
-La tipografía es Archivo, una sola familia variable con eje de anchura:
-expandida en los titulares, normal en el texto y estrecha en las etiquetas de
-la gráfica. Hay tema claro y oscuro; por defecto sigue al del sistema y se
+La tipografía es Saira, que recuerda a la serigrafía de los equipos de red, con
+IBM Plex Mono para la pantalla y las direcciones. Hay tema claro y oscuro; por defecto sigue al del sistema y se
 puede cambiar desde la cabecera. Las animaciones se apagan si tienes activado
 "reducir movimiento".
 

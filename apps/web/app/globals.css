@@ -1,81 +1,104 @@
 @import "tailwindcss";
 
 /*
- * Una regla ordena todo el color: lo sano no lo lleva. Sobre el azul, un
- * servicio que funciona es una línea blanca; el amarillo y el coral aparecen
- * solo cuando algo falla. Contrastes medidos contra su fondo:
- *   blanco/azul 7,6 · hero-soft/azul 5,0 · amarillo/azul 5,4
- *   ink/ground 15,9 · muted/ground 5,9 · bad/ground 5,6 · warn-ink/ground 5,2
+ * El vocabulario visual es el de un armario de red: chapa pintada, puertos
+ * RJ45, etiquetas de rotuladora, LED y una pantalla de caracteres. Los LED usan
+ * los colores de un equipo real (verde, ámbar, rojo) y nunca van solos: la
+ * silueta del puerto o del glifo dice lo mismo sin color.
  */
 :root {
   color-scheme: light;
-  --hero: #2230f0;
-  --hero-ink: #fff;
-  --hero-soft: #c9ceff;
-  --hero-line: rgb(255 255 255 / 0.24);
-  --hero-warn: #ffd43b;
-  --hero-bad: #ffa494;
+  --hero: #0f3b45;
+  --hero-ink: #f1f7f6;
+  --hero-soft: #b9d0d4;
+  --hero-line: rgb(255 255 255 / 0.2);
+  --hero-warn: #ffb627;
+  --hero-bad: #ff8a75;
+  --trace: #45d694;
 
-  --ground: #edeffa;
-  --raised: #fff;
-  --ink: #0e1138;
-  --muted: #535984;
-  --line: #ccd1ea;
-  --accent: #2230f0;
-  --ok: #7380ee;
-  --warn: #b27c00;
-  --warn-ink: #8a5a00;
-  --bad: #b81f2e;
+  --ground: #e6e9e7;
+  --raised: #f8f9f8;
+  --ink: #132226;
+  --muted: #4c5e63;
+  --line: #c3ccca;
+  --accent: #0b6a7d;
+  --ok: #0d7f6a;
+  --warn: #b87200;
+  --warn-ink: #8a5300;
+  --bad: #a8150f;
+
+  --plate: #d6dcda;
+  --plate-low: #c2cac8;
+  --plate-ink: #16272b;
+  --plate-soft: #45575c;
+
+  /* Fundas de los latiguillos, una por protocolo o por VLAN. */
+  --cable-a: #f0b92b;
+  --cable-b: #3d8fd9;
+  --cable-c: #e8743b;
+  --cable-d: #a9b4b6;
+  --cable-e: #9a6fc4;
+
+  --mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ground: #0b0d26;
-    --raised: #14173b;
-    --ink: #eceeff;
-    --muted: #a0a6d6;
-    --line: #2a2f61;
-    --accent: #97a3ff;
-    --ok: #5560d8;
-    --warn: #ffd43b;
-    --warn-ink: #ffd43b;
-    --bad: #ff8672;
+    --ground: #0c1c21;
+    --raised: #142a31;
+    --ink: #e6efee;
+    --muted: #9bb1b5;
+    --line: #27434b;
+    --accent: #62c6d8;
+    --ok: #2fb979;
+    --warn: #ffb627;
+    --warn-ink: #ffb627;
+    --bad: #ff7a66;
+    --plate: #2b4249;
+    --plate-low: #20343a;
+    --plate-ink: #eaf1f0;
+    --plate-soft: #b3c5c8;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0b0d26;
-  --raised: #14173b;
-  --ink: #eceeff;
-  --muted: #a0a6d6;
-  --line: #2a2f61;
-  --accent: #97a3ff;
-  --ok: #5560d8;
-  --warn: #ffd43b;
-  --warn-ink: #ffd43b;
-  --bad: #ff8672;
+  --ground: #0c1c21;
+  --raised: #142a31;
+  --ink: #e6efee;
+  --muted: #9bb1b5;
+  --line: #27434b;
+  --accent: #62c6d8;
+  --ok: #2fb979;
+  --warn: #ffb627;
+  --warn-ink: #ffb627;
+  --bad: #ff7a66;
+  --plate: #2b4249;
+  --plate-low: #20343a;
+  --plate-ink: #eaf1f0;
+  --plate-soft: #b3c5c8;
 }
 
 /* La página de estado tiñe también la cabecera, de ahí el :has() en la raíz. */
 :root:has([data-tone="down"]) {
-  --hero: #ff7a5c;
-  --hero-ink: #10123a;
-  --hero-soft: #10123a;
-  --hero-line: rgb(16 18 58 / 0.3);
+  --hero: #a3231a;
+  --trace: #fff;
+  --hero-soft: #ffdcd6;
 }
-:root:has([data-tone="unstable"]) {
-  --hero: #ffd43b;
-  --hero-ink: #10123a;
-  --hero-soft: #10123a;
-  --hero-line: rgb(16 18 58 / 0.3);
+:root:has([data-tone="unstable"]),
+:root:has([data-tone="slow"]) {
+  --hero: #ffb627;
+  --trace: #1c1600;
+  --hero-ink: #1c1600;
+  --hero-soft: #3d3000;
+  --hero-line: rgb(28 22 0 / 0.3);
 }
 
 @layer base {
   body {
     background: var(--ground);
     color: var(--ink);
-    font-family: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-saira), "DIN Alternate", Arial, sans-serif;
     font-size: 1rem;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
@@ -92,20 +115,18 @@
   }
   h1,
   .hero-title {
-    font-size: clamp(2.1rem, 5.6vw, 4.75rem);
-    font-weight: 750;
-    font-stretch: 125%;
-    line-height: 0.98;
-    letter-spacing: -0.035em;
+    font-size: clamp(1.9rem, 3.8vw, 3.1rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
     text-wrap: balance;
     overflow-wrap: break-word;
   }
   h2 {
-    font-size: clamp(1.4rem, 2.4vw, 1.9rem);
-    font-weight: 700;
-    font-stretch: 118%;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
     text-wrap: balance;
   }
   :focus-visible {
@@ -117,8 +138,8 @@
     outline-color: var(--hero-ink);
   }
   ::selection {
-    background: #ffd43b;
-    color: #10123a;
+    background: #ffb627;
+    color: #1c1600;
   }
 }
 
@@ -160,17 +181,17 @@
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    font-weight: 750;
-    font-stretch: 125%;
-    letter-spacing: -0.03em;
-    font-size: 1.15rem;
+    font-weight: 650;
+    font-size: 1.2rem;
     svg {
-      width: 2rem;
+      width: 1.9rem;
       fill: none;
       stroke: currentColor;
       stroke-width: 2.2;
-      stroke-linecap: round;
-      overflow: visible;
+      stroke-linejoin: round;
+    }
+    .wordmark-pulse {
+      stroke: var(--trace);
     }
   }
   .site-nav {
@@ -261,7 +282,7 @@
     gap: 1.5rem clamp(2rem, 6vw, 6rem);
     align-items: end;
     @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 1fr) 23rem;
+      grid-template-columns: minmax(0, 1fr) 27rem;
     }
   }
   .hero-side {
@@ -280,20 +301,22 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 1.25rem;
-    margin-top: 1.1rem;
+    margin-top: 1rem;
     overflow-wrap: anywhere;
+    > :last-child {
+      font-family: var(--mono);
+      font-size: 0.925rem;
+    }
   }
   .hero-figure {
     font-size: 2.1rem;
     font-weight: 700;
-    font-stretch: 118%;
     letter-spacing: -0.02em;
     line-height: 1.1;
     span {
       display: block;
       font-size: 1rem;
       font-weight: 400;
-      font-stretch: 100%;
       letter-spacing: 0;
       margin-top: 0.3rem;
       color: var(--hero-soft);
@@ -313,6 +336,8 @@
   .segmented {
     display: flex;
     border: 1.5px solid var(--hero-ink);
+    border-radius: 4px;
+    overflow: hidden;
     a {
       padding: 0.4rem 0.9rem;
       font-weight: 550;
@@ -330,131 +355,239 @@
   }
   .button {
     display: inline-block;
+    border-radius: 4px;
     border: 1.5px solid currentColor;
     padding: 0.4rem 0.9rem;
     font-weight: 550;
     cursor: pointer;
   }
 
-  /* Crestas -------------------------------------------------------------- */
-  .ridge {
-    --row: 1.6rem;
-    --names: 13.5rem;
-    --values: 4.5rem;
-    margin-top: clamp(1.5rem, 3vw, 2.25rem);
-    figcaption {
-      min-height: 3rem;
-      max-width: 62rem;
-      color: var(--hero-soft);
-    }
-    @media (width < 48rem) {
-      --names: 6.75rem;
-      --values: 3.4rem;
-      font-size: 0.8rem;
-      figcaption {
-        font-size: 0.925rem;
-        min-height: 4.5rem;
-      }
-    }
+  /* Equipo --------------------------------------------------------------- */
+  .plate {
+    background: linear-gradient(var(--plate), var(--plate-low));
+    color: var(--plate-ink);
+    border-radius: 6px;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 2px 0 rgb(0 0 0 / 0.35),
+      0 10px 24px rgb(0 0 0 / 0.22);
   }
-  .ridge-readout {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1.25rem;
-    color: var(--hero-ink);
-  }
-  .ridge-body {
-    position: relative;
-    /* 32 unidades de aire sobre filas de 10: ver HEADROOM y ROW. */
-    padding-top: calc(var(--row) * 3.2);
-    margin-top: calc(var(--row) * -1.4);
-  }
-  .ridge-plot,
-  .ridge-cursor-track {
-    position: absolute;
-    inset: 0 var(--values) 0 var(--names);
-    width: calc(100% - var(--values) - var(--names));
-    height: 100%;
-    pointer-events: none;
-  }
-  .ridge-plot {
+  .port {
+    display: block;
+    width: 100%;
     overflow: visible;
-    path {
-      vector-effect: non-scaling-stroke;
-      stroke-linejoin: round;
+    [data-type="HTTP"] & {
+      --cable: var(--cable-a);
     }
-    g {
-      transition: opacity 0.15s;
+    [data-type="DNS"] & {
+      --cable: var(--cable-b);
     }
-    &[data-active] g:not(.is-active) {
-      opacity: 0.45;
+    [data-type="TCP"] & {
+      --cable: var(--cable-c);
     }
-    .is-active .ridge-line {
-      stroke-width: 3;
+    [data-type="TLS"] & {
+      --cable: var(--cable-d);
+    }
+    [data-type="NTP"] & {
+      --cable: var(--cable-e);
+    }
+    [data-cable="0"] & {
+      --cable: var(--cable-a);
+    }
+    [data-cable="1"] & {
+      --cable: var(--cable-b);
+    }
+    [data-cable="2"] & {
+      --cable: var(--cable-c);
     }
   }
-  .ridge-area {
-    fill: var(--hero);
+  .port-jack {
+    fill: #0b1214;
   }
-  .ridge-line,
-  .ridge-bad,
-  .ridge-warn {
+  .port-pins {
     fill: none;
-    stroke: var(--hero-ink);
+    stroke: #c9a24a;
     stroke-width: 1.6;
   }
-  .ridge-bad {
-    stroke: var(--hero-bad);
-    stroke-width: 4.5;
+  .port-plug {
+    fill: #dfe8ea;
+    opacity: 0.55;
   }
-  .ridge-warn {
-    stroke: var(--hero-warn);
-    stroke-width: 4.5;
+  .port-cable {
+    fill: var(--cable, #a9b4b6);
   }
-  .ridge-cursor-track span {
-    position: absolute;
-    inset-block: 0;
-    width: 1px;
-    background: var(--hero-soft);
+  .port-grip {
+    stroke: rgb(0 0 0 / 0.28);
+    stroke-width: 1.4;
   }
-  .ridge-body a {
-    position: relative;
+  .port-led {
+    fill: #33454a;
+    stroke: rgb(0 0 0 / 0.55);
+    stroke-width: 1;
+    .is-up & {
+      fill: #2fe08c;
+    }
+    .is-slow &,
+    .is-unstable & {
+      fill: #ffb627;
+    }
+    .is-down & {
+      fill: #ff3b28;
+    }
+    .is-down &.is-activity {
+      fill: #33454a;
+    }
+  }
+  /* Una etiqueta de rotuladora pegada bajo el puerto. */
+  .tape {
+    display: block;
+    margin-top: 0.35rem;
+    padding: 0.2rem 0.1rem;
+    min-height: 2.1rem;
     display: grid;
-    grid-template-columns: var(--names) 1fr var(--values);
-    height: var(--row);
-    align-items: center;
-    line-height: 1;
-    font-stretch: 88%;
-    color: var(--hero-soft);
-    &.is-active {
-      color: var(--hero-ink);
-      font-weight: 650;
+    place-content: center;
+    background: #fbfbf6;
+    color: #14181a;
+    border-radius: 1.5px;
+    font-size: 0.8rem;
+    font-weight: 550;
+    font-stretch: 72%;
+    line-height: 1.05;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .port-link {
+    display: block;
+    border-radius: 3px;
+    .plate &:focus-visible {
+      outline-color: var(--plate-ink);
     }
-    &:focus-visible {
-      outline-offset: 0;
+    &:hover .tape,
+    &:focus-visible .tape {
+      background: #ffe27a;
+    }
+    &:has(.is-down) .tape {
+      background: #ffd2ca;
     }
   }
-  .ridge-body a > span {
-    transform: translateY(0.45em);
+
+  .switch {
+    margin-top: clamp(1.5rem, 3vw, 2.25rem);
+    .plate {
+      display: grid;
+      gap: 1.5rem;
+      padding: clamp(1rem, 2vw, 1.5rem);
+      @media (width >= 78rem) {
+        grid-template-columns: 15.5rem minmax(0, 1fr);
+        gap: 2rem;
+      }
+    }
+    figcaption {
+      margin-top: 1rem;
+      max-width: 48rem;
+      color: var(--hero-soft);
+    }
   }
-  .ridge-name {
+  .lcd {
+    background: #b7d08c;
+    color: #18240c;
+    border-radius: 4px;
+    box-shadow:
+      inset 0 2px 6px rgb(24 36 12 / 0.45),
+      0 0 0 5px #162226;
+    margin: 5px;
+    padding: 0.9rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    line-height: 1.45;
+    align-self: stretch;
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding-right: 0.9rem;
+    flex-direction: column;
     min-width: 0;
-    span {
+    p {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      padding-block: 0.15em;
+    }
+    p:first-child {
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+    .lcd-sub {
+      font-size: 0.85rem;
+    }
+    dl {
+      margin-top: auto;
+      padding-top: 1rem;
+      div {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+      @media (48rem <= width < 78rem) {
+        display: flex;
+        gap: 3rem;
+      }
+      dd {
+        font-weight: 600;
+        white-space: nowrap;
+      }
     }
   }
-  .ridge-value {
-    text-align: right;
-    white-space: nowrap;
+  .port-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 1.5rem;
+    min-width: 0;
+    section {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    h2 {
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+      padding-bottom: 0.3rem;
+      margin-bottom: 0.7rem;
+      border-bottom: 2px solid var(--plate-soft);
+    }
+    ul {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.9rem 0.6rem;
+    }
+    @media (width < 48rem) {
+      section {
+        flex-basis: 100%;
+      }
+    }
+    @media (width >= 48rem) {
+      ul {
+        grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+      }
+      section {
+        flex: var(--columns) 1 calc(var(--columns) * 4.5rem);
+        max-width: calc(var(--columns) * 5.5rem);
+      }
+    }
+    @media (width >= 64rem) {
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: 1.1rem;
+      /* Descontando la separación interior, todos los puertos miden igual. */
+      section {
+        flex-basis: calc((var(--columns) - 1) * 0.6rem);
+      }
+    }
   }
-  .ridge-axis,
+  .idle {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1rem clamp(0.3rem, 1.2vw, 1rem);
+    margin-top: clamp(2rem, 5vw, 3.5rem);
+    padding: clamp(0.9rem, 2.5vw, 1.75rem);
+  }
+
   .chart-axis {
     position: relative;
     height: 1.5rem;
@@ -469,24 +602,9 @@
       right: 0;
     }
   }
-  .ridge-axis {
-    margin-inline: var(--names) var(--values);
-  }
   @media (width < 48rem) {
-    .ridge-axis span:nth-child(even):not(.is-now),
     .chart-axis span:nth-child(even):not(.is-now) {
       display: none;
-    }
-  }
-
-  .flatline {
-    display: grid;
-    gap: 1.6rem;
-    margin-top: clamp(2.5rem, 6vw, 5rem);
-    span {
-      height: 1.6px;
-      background: var(--hero-ink);
-      opacity: 0.35;
     }
   }
 
@@ -497,7 +615,8 @@
     flex: none;
     overflow: visible;
     fill: var(--ok);
-    &.is-unstable {
+    &.is-unstable,
+    &.is-slow {
       fill: var(--warn);
     }
     &.is-down {
@@ -509,11 +628,15 @@
     .hero & {
       fill: var(--hero-ink);
     }
-    .hero &.is-unstable {
+    .hero &.is-unstable,
+    .hero &.is-slow {
       fill: var(--hero-warn);
     }
     .hero &.is-down {
       fill: var(--hero-bad);
+    }
+    .hero &.is-up {
+      fill: var(--trace);
     }
   }
   .state-mark {
@@ -521,6 +644,19 @@
     align-items: center;
     gap: 0.5rem;
     white-space: nowrap;
+  }
+  .spark {
+    display: block;
+    width: 100%;
+    height: 2.25rem;
+    border-bottom: 1px solid var(--muted);
+    fill: var(--ok);
+    .is-warn {
+      fill: var(--warn);
+    }
+    .is-bad {
+      fill: var(--bad);
+    }
   }
   .strip {
     display: flex;
@@ -597,6 +733,7 @@
   }
 
   .filters {
+    margin-top: 1.25rem;
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem 1.5rem;
@@ -642,7 +779,7 @@
     .state-mark {
       grid-area: state;
     }
-    .strip {
+    .spark {
       grid-area: strip;
     }
     @media (width >= 60rem) {
@@ -665,7 +802,8 @@
     span {
       display: block;
       color: var(--muted);
-      font-size: 0.925rem;
+      font-family: var(--mono);
+      font-size: 0.85rem;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -707,13 +845,11 @@
     h3 {
       font-weight: 700;
       font-size: 1.1rem;
-      font-stretch: 118%;
       padding: 0.9rem 1rem 0.9rem 0;
       line-height: 1.3;
       span {
         display: block;
         font-weight: 400;
-        font-stretch: 100%;
         font-size: 0.925rem;
         color: var(--muted);
       }
@@ -752,7 +888,8 @@
         opacity: 0.6;
         transition: scale 0.12s;
       }
-      &.is-unstable::before {
+      &.is-unstable::before,
+      &.is-slow::before {
         background: var(--warn);
         opacity: 1;
         border-radius: 0;
@@ -836,7 +973,7 @@
   .chart-tick {
     position: absolute;
     inset-inline: 0;
-    border-top: 1px solid var(--hero-line);
+    border-top: 1px dotted rgb(255 255 255 / 0.4);
     span {
       position: absolute;
       bottom: 0.15rem;
@@ -845,11 +982,12 @@
     }
   }
   .chart-area {
-    fill: rgb(255 255 255 / 0.12);
+    fill: var(--trace);
+    opacity: 0.32;
   }
   .chart-line {
     fill: none;
-    stroke: var(--hero-ink);
+    stroke: var(--trace);
     stroke-width: 2.5;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
@@ -865,6 +1003,35 @@
       width: 0.9rem;
       height: 0.9rem;
       box-shadow: 0 0 0 3px var(--hero);
+    }
+  }
+  .chart-norm {
+    position: absolute;
+    inset-inline: 0;
+    border-top: 1.5px dashed var(--hero-ink);
+    pointer-events: none;
+    &.is-limit {
+      border-color: var(--hero-warn);
+    }
+  }
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.2rem 1.5rem;
+    margin-bottom: 2rem;
+    font-size: 0.925rem;
+    color: var(--hero-soft);
+    span::before {
+      content: "";
+      display: inline-block;
+      width: 1.6rem;
+      margin-right: 0.5rem;
+      vertical-align: middle;
+      border-top: 2px dashed var(--hero-ink);
+    }
+    .is-limit::before {
+      border-color: var(--hero-warn);
     }
   }
   .chart-fail {
@@ -889,8 +1056,9 @@
     z-index: 2;
     display: grid;
     white-space: nowrap;
-    background: #fff;
-    color: #0e1138;
+    background: #fbfbf6;
+    color: #14181a;
+    border-radius: 3px;
     padding: 0.55rem 0.85rem;
     line-height: 1.35;
     pointer-events: none;
@@ -920,13 +1088,11 @@
     dd {
       font-size: 2rem;
       font-weight: 700;
-      font-stretch: 118%;
       letter-spacing: -0.02em;
       line-height: 1.25;
       span {
         font-size: 1rem;
         font-weight: 400;
-        font-stretch: 100%;
         letter-spacing: 0;
         color: var(--muted);
       }
@@ -934,8 +1100,12 @@
   }
 
   /* Intercambio de paquetes ---------------------------------------------- */
+  .stacked {
+    margin-top: 3rem;
+  }
   .exchange {
     display: grid;
+    border-radius: 6px;
     background: var(--raised);
     @media (width >= 60rem) {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -979,6 +1149,10 @@
     span:last-child {
       text-align: right;
     }
+  }
+  .exchange-diagram {
+    font-family: var(--mono);
+    font-size: 0.925rem;
   }
   .exchange-diagram ol {
     border-inline: 2.5px solid var(--ink);
@@ -1126,9 +1300,20 @@
     gap: 2rem clamp(1.5rem, 4vw, 3.5rem);
     margin-top: clamp(2rem, 5vw, 3.5rem);
     li {
-      border-top: 3px solid var(--hero-ink);
-      padding-top: 0.9rem;
-      max-width: 26rem;
+      padding: 1.1rem 1.35rem 1.35rem;
+      max-width: 28rem;
+    }
+    .glyph {
+      fill: var(--ok);
+      &.is-unstable {
+        fill: var(--warn);
+      }
+      &.is-down {
+        fill: var(--bad);
+      }
+      &.is-unknown {
+        fill: var(--plate-soft);
+      }
     }
     h2 {
       margin-top: 0.75rem;
@@ -1141,7 +1326,7 @@
   }
   .probe-note {
     margin-top: 0.75rem;
-    color: var(--hero-soft);
+    color: var(--plate-soft);
   }
   .cases {
     border-top: 2px solid var(--ink);
@@ -1162,162 +1347,129 @@
     font-size: 1.5rem;
   }
 
-  /* Plano de metro ------------------------------------------------------- */
-  .metro {
-    display: none;
-    width: 100%;
-    margin-top: 1.5rem;
-    font-size: 17px;
-    @media (width >= 60rem) {
-      display: block;
+  /* Rack ----------------------------------------------------------------- */
+  .rack {
+    --rail: clamp(0.7rem, 2vw, 1.5rem);
+    --slack: 7.5rem;
+    margin-top: clamp(1.75rem, 4vw, 2.75rem);
+    padding: 1rem calc(var(--rail) + 0.6rem);
+    background:
+      radial-gradient(circle, #071d23 0 28%, transparent 32%) 0 0 / var(--rail) 1.5rem repeat-y,
+      radial-gradient(circle, #071d23 0 28%, transparent 32%) 100% 0 / var(--rail) 1.5rem repeat-y,
+      linear-gradient(90deg, #5e767c var(--rail), #0a2a32 var(--rail) calc(100% - var(--rail)), #5e767c calc(100% - var(--rail)));
+    border-radius: 6px;
+  }
+  .rack-router {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    padding: 0.8rem 1.1rem;
+    position: relative;
+    > span {
+      color: var(--plate-soft);
+    }
+    /* Los puertos tocan el borde de abajo, que es de donde salen los cables. */
+    ul {
+      display: flex;
+      gap: 0.35rem;
+      align-self: end;
+      margin-bottom: -0.8rem;
+      margin-right: 1.5rem;
+    }
+    .port {
+      width: 1.7rem;
     }
   }
-  .metro-track {
-    fill: none;
-    stroke: var(--hero-ink);
-    stroke-width: 9;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  .metro-packet {
-    fill: var(--hero);
-    offset-rotate: 0deg;
-    animation: travel 7s linear infinite;
-  }
-  .metro-line-name {
-    fill: var(--hero-ink);
-    font-size: 19px;
-    font-weight: 700;
-    font-stretch: 118%;
-    tspan {
-      fill: var(--hero-soft);
-      font-weight: 400;
-      font-stretch: 100%;
-    }
-  }
-  .metro-hub {
-    fill: var(--hero);
-    stroke: var(--hero-ink);
-    stroke-width: 9;
-  }
-  .metro-station {
-    outline: none;
-    .metro-hit {
-      fill: transparent;
-    }
-    circle {
-      fill: var(--hero);
-      stroke: var(--hero-ink);
-      stroke-width: 6;
-      transition: fill 0.12s;
-    }
-    text {
-      fill: var(--hero-ink);
-    }
-    &.is-down circle,
-    &.is-unstable circle {
-      stroke: var(--hero);
-      stroke-width: 4;
-    }
-    &.is-down circle {
-      fill: var(--hero-bad);
-      r: 18px;
-    }
-    &.is-unstable circle {
-      fill: var(--hero-warn);
-      r: 18px;
-    }
-    &.is-down text {
-      fill: var(--hero-bad);
-      font-weight: 700;
-    }
-    &.is-unstable text {
-      fill: var(--hero-warn);
-      font-weight: 700;
-    }
-    &:hover,
-    &:focus-visible {
-      circle {
-        fill: var(--hero-ink);
-      }
-      text {
-        text-decoration: underline;
-        text-underline-offset: 0.2em;
-      }
-    }
-  }
-  .metro-cross {
-    fill: none;
-    stroke: #10123a;
-    stroke-width: 3.5;
-    stroke-linecap: round;
-  }
-  .metro-list {
+  .rack-units {
+    position: relative;
     display: grid;
-    gap: 2.5rem;
-    margin-top: 2.5rem;
-    @media (width >= 60rem) {
+    grid-auto-rows: 1fr;
+    padding-left: var(--slack);
+  }
+  .rack-cables {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(var(--slack) + 2px);
+    height: 100%;
+    overflow: visible;
+    path {
+      fill: none;
+      stroke-linecap: butt;
+      vector-effect: non-scaling-stroke;
+    }
+    .cable-edge {
+      stroke: #041418;
+      stroke-width: 9;
+    }
+    .cable {
+      stroke-width: 6;
+    }
+    [data-cable="0"] .cable {
+      stroke: var(--cable-a);
+    }
+    [data-cable="1"] .cable {
+      stroke: var(--cable-b);
+    }
+    [data-cable="2"] .cable {
+      stroke: var(--cable-c);
+    }
+  }
+  .rack-unit {
+    margin-top: 0.9rem;
+    padding: 1rem clamp(0.8rem, 2vw, 1.4rem) 1.2rem;
+    h2 {
+      font-size: 1.05rem;
+      margin-bottom: 0.8rem;
+      span {
+        margin-left: 0.75rem;
+        font-family: var(--mono);
+        font-size: 0.875rem;
+        font-weight: 400;
+        color: var(--plate-soft);
+      }
+    }
+    ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(3.7rem, 4.75rem));
+      gap: 0.9rem 0.7rem;
+    }
+  }
+  /* En estrecho los switches crecen según sus puertos y van encadenados. */
+  @media (width < 48rem) {
+    .rack {
+      --slack: 0rem;
+    }
+    .rack-cables,
+    .rack-router ul,
+    .rack-router > span {
       display: none;
     }
-    h2 {
-      margin-bottom: 0.75rem;
-      span {
-        font-size: 1rem;
-        font-weight: 400;
-        font-stretch: 100%;
-        letter-spacing: 0;
-        color: var(--hero-soft);
-      }
+    .rack-units {
+      grid-auto-rows: auto;
     }
-    li {
+    .rack-unit {
       position: relative;
-      padding-left: 2.25rem;
+      margin-top: 1.4rem;
       &::before {
         content: "";
         position: absolute;
-        left: 0.5rem;
-        inset-block: 0;
-        width: 0.4rem;
-        background: var(--hero-ink);
+        left: 1.5rem;
+        bottom: 100%;
+        width: 6px;
+        height: 1.4rem;
+        background: var(--cable-c);
       }
-      &::after {
-        content: "";
-        position: absolute;
-        left: 0.1rem;
-        top: 50%;
-        translate: 0 -50%;
-        width: 1.2rem;
-        height: 1.2rem;
-        border-radius: 50%;
-        background: var(--hero);
-        border: 0.25rem solid var(--hero-ink);
+      &[data-cable="0"]::before {
+        background: var(--cable-a);
       }
-      &.is-down::after {
-        background: var(--hero-bad);
-        border-color: var(--hero);
+      &[data-cable="1"]::before {
+        background: var(--cable-b);
       }
-      &.is-unstable::after {
-        background: var(--hero-warn);
-        border-color: var(--hero);
-      }
-      &:first-child::before {
-        top: 50%;
-      }
-      &:last-child::before {
-        bottom: 50%;
-      }
-    }
-    a {
-      display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      padding-block: 0.7rem;
-      span {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        white-space: nowrap;
-        color: var(--hero-soft);
+      ul {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.8rem 0.45rem;
       }
     }
   }
@@ -1343,39 +1495,29 @@
   }
 }
 
-/* Movimiento: las crestas se dibujan una vez al llegar y los paquetes
-   recorren el plano. Nada más se mueve solo. */
+/* Lo único que se mueve solo son los LED de actividad. */
 @media (prefers-reduced-motion: no-preference) {
-  .ridge-plot {
-    animation: draw 1.5s cubic-bezier(0.45, 0, 0.1, 1) backwards;
+  .is-up .is-activity,
+  .is-slow .is-activity,
+  .is-unstable .is-activity {
+    animation: blink 1s steps(1) infinite;
   }
-  .flatline span {
-    animation: breathe 2.4s ease-in-out infinite;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .metro-packet {
-    display: none;
+  .idle:not([data-off]) .port-led {
+    animation: test 2.4s calc(var(--n) * 0.1s) infinite;
   }
 }
-@keyframes draw {
-  from {
-    clip-path: inset(-10% 100% -10% 0);
-  }
-  to {
-    clip-path: inset(-10% -1% -10% 0);
-  }
-}
-@keyframes breathe {
+@keyframes blink {
   50% {
-    opacity: 0.9;
+    fill: #33454a;
   }
 }
-@keyframes travel {
-  from {
-    offset-distance: 0%;
+@keyframes test {
+  0%,
+  12% {
+    fill: #2fe08c;
   }
-  to {
-    offset-distance: 100%;
+  20%,
+  100% {
+    fill: #33454a;
   }
 }

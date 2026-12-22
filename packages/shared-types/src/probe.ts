@@ -1,4 +1,5 @@
 import type { CheckType } from './check-type';
+import type { LatencyBaseline } from './slowdown';
 
 /**
  * - `online`: da señales y ve la red con normalidad.
@@ -53,6 +54,8 @@ export interface ServiceProbeSummary {
   avgLatencyMs: number | null;
   /** La grafica de latencia del servicio usa las medidas de esta sonda. */
   isLatencyReference: boolean;
+  /** null mientras no haya historico suficiente. */
+  baseline: LatencyBaseline | null;
 }
 
 export interface ServiceProbes {
