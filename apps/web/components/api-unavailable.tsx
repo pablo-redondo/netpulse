@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
-import { Flatline } from '@/components/flatline';
+import { IdleSwitch } from '@/components/port';
 
 const RETRY_MS = 10_000;
 const MAX_RETRIES = 6;
@@ -46,7 +46,7 @@ export function ApiUnavailable() {
             )}
           </div>
         </div>
-        <Flatline />
+        <IdleSwitch off={exhausted} />
       </div>
     </section>
   );

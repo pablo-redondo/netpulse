@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { ApiUnavailable } from '@/components/api-unavailable';
 import { AvailabilityStrip } from '@/components/availability-strip';
 import { IncidentList } from '@/components/incident-list';
+import { SlowdownList } from '@/components/slowdown-list';
 import { StateGlyph, stateLabel } from '@/components/state-mark';
-import { ApiUnavailableError, getDashboard, getRecentIncidents } from '@/lib/api';
+import { ApiUnavailableError, getDashboard, getRecentIncidents, getSlowdowns } from '@/lib/api';
 import {
   formatRelative,
   formatUptime,
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 
 const VERDICT: Record<ServiceState, string> = {
   up: 'Todo funciona',
+  slow: 'Funciona, pero algo va lento',
   unstable: 'Funciona, con altibajos',
   down: 'Hay una caída en curso',
   unknown: 'Sin datos todavía',
@@ -31,17 +33,17 @@ const VERDICT: Record<ServiceState, string> = {
 export default async function StatusPage() {
   let data;
   try {
-    data = await Promise.all([getDashboard(24), getRecentIncidents(15)]);
+    data = await Promise.all([getDashboard(24), getRecentIncidents(15), getSlowdowns(10)]);
   } catch (error) {
     if (error instanceof ApiUnavailableError) return <ApiUnavailable />;
     throw error;
   }
-  const [overviews, incidents] = data;
+  const [overviews, incidents, slowdowns] = data;
 
-  const services = overviews.map(({ service, latest, consensus, uptime, history }) => ({
+  const services = overviews.map(({ service, latest, consensus, uptime, history, slowdown }) => ({
     id: service.id,
     name: service.name,
-    state: stateOf(latest, uptime.uptimePercent, consensus),
+    state: stateOf(latest, uptime.uptimePercent, consensus, slowdown),
     uptime: uptime.uptimePercent,
     checkedAt: latest?.timestamp ?? '',
     buckets: toBuckets(history, 24),
@@ -51,11 +53,14 @@ export default async function StatusPage() {
     services.filter((service) => service.state === state).map((service) => service.name);
   const down = named('down');
   const unstable = named('unstable');
+  const slow = named('slow');
   const summary = [
     down.length > 0 && `${joinNames(down)} no ${down.length === 1 ? 'responde' : 'responden'}.`,
     unstable.length > 0 &&
       `${joinNames(unstable)} ${unstable.length === 1 ? 'falla' : 'fallan'} a ratos o desde algún sitio.`,
-    down.length + unstable.length === 0
+    slow.length > 0 &&
+      `${joinNames(slow)} ${slow.length === 1 ? 'tarda' : 'tardan'} mucho más de lo normal.`,
+    down.length + unstable.length + slow.length === 0
       ? `${services.length} servicios vigilados, sin fallos reseñables en las últimas 24 horas.`
       : `El resto va bien.`,
   ].filter(Boolean);
@@ -102,6 +107,11 @@ export default async function StatusPage() {
       <section className="section wrap">
         <h2>Últimas caídas</h2>
         <IncidentList incidents={incidents} showServiceName />
+      </section>
+
+      <section className="section wrap">
+        <h2>Últimas ralentizaciones</h2>
+        <SlowdownList slowdowns={slowdowns} showServiceName />
       </section>
     </>
   );

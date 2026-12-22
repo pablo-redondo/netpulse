@@ -6,6 +6,7 @@ import type {
   MonitoredService,
   Probe,
   ServiceProbes,
+  Slowdown,
   UptimeSummary,
 } from '@netpulse/shared-types';
 
@@ -84,6 +85,7 @@ export interface ServiceOverview {
   consensus: Consensus;
   uptime: UptimeSummary;
   history: HourlyStat[];
+  slowdown: Slowdown | null;
 }
 
 // Una sola petición al backend, que ensambla ahí el overview de todos los
@@ -104,4 +106,11 @@ export function getProbes(): Promise<Probe[]> {
 /** Cómo ve un servicio cada sonda. */
 export function getServiceProbes(id: string, hours: number): Promise<ServiceProbes> {
   return getJson<ServiceProbes>(`/services/${id}/probes?hours=${hours}`);
+}
+
+// La web y la API se despliegan por separado: si la API aún no conoce las
+// ralentizaciones, la página sale igualmente, sin ellas.
+export function getSlowdowns(limit: number, serviceId?: string): Promise<Slowdown[]> {
+  const path = serviceId ? `/services/${serviceId}/slowdowns` : '/slowdowns/recent';
+  return getJson<Slowdown[]>(`${path}?limit=${limit}`).catch(() => []);
 }

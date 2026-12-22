@@ -54,13 +54,13 @@ export function LatencyScale({ overviews }: { overviews: ServiceOverview[] }) {
               {ticks.map((tick) => (
                 <li key={tick} aria-hidden className="scale-grid" style={{ left: `${position(tick)}%` }} />
               ))}
-              {items.map(({ service, latest, consensus, uptime, latency }) => {
+              {items.map(({ service, latest, consensus, uptime, slowdown, latency }) => {
                 const left = position(latency);
                 return (
                   <li key={service.id} style={{ left: `${left}%` }}>
                     <Link
                       href={`/services/${service.id}`}
-                      className={`is-${stateOf(latest, uptime.uptimePercent, consensus)}`}
+                      className={`is-${stateOf(latest, uptime.uptimePercent, consensus, slowdown)}`}
                       data-side={left > 50 ? 'left' : 'right'}
                     >
                       <span>

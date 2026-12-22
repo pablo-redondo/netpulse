@@ -75,6 +75,10 @@ forth; `shared-types` keeps them from drifting silently.
   incidents under a Postgres advisory lock. Nothing else writes `Incident`.
 - `history/merge-hourly-stats.ts` — sums checks across probes but takes latency
   from a single reference probe; averaging locations would fake latency jumps.
+- `slowdowns/` — latency anomalies. `pace.ts` holds the pure rules (median + MAD
+  over log latency, 3 consecutive checks, majority to open and to close);
+  `baseline.service.ts` computes the 14-day baseline in SQL, per probe. Runs right
+  after `incidents.evaluate()`. `Slowdown` never affects uptime.
 - `AGENT_HEARTBEAT_MS` is 1h, not 5min, because every contact wakes Render and
   burns Neon's free compute hours. Agents report state changes immediately.
 - `notifications/notifications.service.ts` — posts to `ALERT_WEBHOOK_URL`

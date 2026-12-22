@@ -1,16 +1,23 @@
 import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
-import { Archivo } from 'next/font/google';
+import { IBM_Plex_Mono, Saira } from 'next/font/google';
 import './globals.css';
 import { NavLink } from '@/components/nav-link';
 import { ThemeToggle } from '@/components/theme-toggle';
 
-// Una sola familia con eje de anchura: expandida para titulares, normal para
-// texto y estrecha para etiquetas de gráfica. next/font la auto-hospeda.
-const archivo = Archivo({
+// Saira recuerda a la serigrafía de los equipos de red y tiene eje de anchura:
+// estrecha para las etiquetas de los puertos, normal para lo demás. La mono es
+// para la pantalla del switch y las direcciones.
+const saira = Saira({
   subsets: ['latin'],
   axes: ['wdth'],
-  variable: '--font-archivo',
+  variable: '--font-saira',
+  display: 'swap',
+});
+const mono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['400', '600'],
+  variable: '--font-plex-mono',
   display: 'swap',
 });
 
@@ -34,14 +41,14 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: 'NetPulse', description: DESCRIPTION },
 };
 
-export const viewport: Viewport = { themeColor: '#2230f0' };
+export const viewport: Viewport = { themeColor: '#0f3b45' };
 
 const THEME_INIT = `try{var t=localStorage.getItem('netpulse-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   // suppressHydrationWarning: el script escribe data-theme antes de hidratar.
   return (
-    <html lang="es" className={archivo.variable} suppressHydrationWarning>
+    <html lang="es" className={`${saira.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
       </head>
@@ -52,10 +59,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <header className="site-header">
           <div className="wrap">
             <Link href="/" className="wordmark" aria-label="NetPulse, inicio">
-              <svg viewBox="0 0 34 24" aria-hidden>
-                <path d="M1 9h7c3 0 3-7 6-7s3 7 6 7h13" />
-                <path d="M1 16h11c3 0 3-8 6-8s3 8 6 8h9" />
-                <path d="M1 23h5c3 0 3-6 6-6s3 6 6 6h15" />
+              <svg viewBox="0 0 32 28" aria-hidden>
+                <path d="M2 2h28v18h-7v6H9v-6H2Z" />
+                <path d="M7 12h5l2.5-5 3.5 9 2.5-4H25" className="wordmark-pulse" />
               </svg>
               NetPulse
             </Link>

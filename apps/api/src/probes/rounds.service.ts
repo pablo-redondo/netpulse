@@ -8,6 +8,7 @@ import {
   type HourlyStatAccumulator,
 } from '../history/hourly-stat.util';
 import { IncidentsService } from '../incidents/incidents.service';
+import { SlowdownsService } from '../slowdowns/slowdowns.service';
 import { PrismaService, TRANSACTION } from '../prisma/prisma.service';
 
 export interface Round {
@@ -34,6 +35,7 @@ export class RoundsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly incidents: IncidentsService,
+    private readonly slowdowns: SlowdownsService,
   ) {}
 
   async record(probeId: string, rounds: Round[]): Promise<AgentReceipt> {
@@ -82,6 +84,7 @@ export class RoundsService {
     // Tambien si todo eran duplicados: puede que el intento anterior guardase
     // la ronda y se cortara justo antes de evaluar.
     await this.incidents.evaluate();
+    await this.slowdowns.evaluate();
     return receipt;
   }
 

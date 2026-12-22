@@ -16,6 +16,7 @@ export function ProbeViews({ views }: { views: ServiceProbes }) {
               <th>Sonda</th>
               <th>Lo que ve</th>
               <th>Latencia media</th>
+              <th>Lo normal</th>
               <th>Disponibilidad</th>
               <th>Último dato</th>
             </tr>
@@ -46,6 +47,7 @@ export function ProbeViews({ views }: { views: ServiceProbes }) {
                     <span className="quiet"> (la de la gráfica)</span>
                   )}
                 </td>
+                <td>{stats.baseline ? formatLatency(stats.baseline.typicalMs) : 'Aprendiendo'}</td>
                 <td>{formatUptime(stats.uptimePercent)}</td>
                 <td>{vote ? formatRelative(vote.measuredAt) : '—'}</td>
               </tr>

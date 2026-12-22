@@ -6,8 +6,6 @@ import { PrismaService, TRANSACTION } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { Incident as IncidentEntity } from '#prisma/client';
 
-const DEFAULT_LIMIT = 20;
-const MAX_LIMIT = 100;
 // Identificador arbitrario del cerrojo de Postgres para evaluar incidentes.
 const EVALUATION_LOCK = 7_041;
 
@@ -111,21 +109,21 @@ export class IncidentsService {
     for (const alert of alerts) await this.notifications.sendAlert(alert);
   }
 
-  async listForService(serviceId: string, limit = DEFAULT_LIMIT) {
+  async listForService(serviceId: string, limit: number) {
     const incidents = await this.prisma.incident.findMany({
       where: { serviceId },
       include: { service: { select: { name: true } } },
       orderBy: { startedAt: 'desc' },
-      take: Math.min(limit, MAX_LIMIT),
+      take: limit,
     });
     return incidents.map(toDto);
   }
 
-  async listRecent(limit = DEFAULT_LIMIT) {
+  async listRecent(limit: number) {
     const incidents = await this.prisma.incident.findMany({
       include: { service: { select: { name: true } } },
       orderBy: { startedAt: 'desc' },
-      take: Math.min(limit, MAX_LIMIT),
+      take: limit,
     });
     return incidents.map(toDto);
   }

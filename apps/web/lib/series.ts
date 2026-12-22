@@ -56,23 +56,6 @@ export function bucketState(bucket: Bucket): 'none' | 'ok' | 'warn' | 'bad' {
   return ratio >= 0.5 ? 'warn' : 'bad';
 }
 
-/** Junta tramos hasta dejar como mucho `max`, para tiras estrechas. */
-export function condense(buckets: Bucket[], max: number): Bucket[] {
-  const size = Math.ceil(buckets.length / max);
-  if (size <= 1) return buckets;
-  const out: Bucket[] = [];
-  for (let i = 0; i < buckets.length; i += size) {
-    const group = buckets.slice(i, i + size);
-    out.push({
-      time: group[0].time,
-      latency: null,
-      total: group.reduce((sum, b) => sum + b.total, 0),
-      ok: group.reduce((sum, b) => sum + b.ok, 0),
-    });
-  }
-  return out;
-}
-
 export function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);

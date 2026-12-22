@@ -59,7 +59,7 @@ export default async function ProbesPage() {
           </div>
           <ul className="probes">
             {probes.map((probe) => (
-              <li key={probe.id}>
+              <li key={probe.id} className="plate">
                 <p className="probe-state">
                   <StateGlyph state={PROBE_GLYPH[probe.state]} />
                   {PROBE_LABEL[probe.state]}
