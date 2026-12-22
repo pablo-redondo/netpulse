@@ -121,6 +121,7 @@ export class IncidentsService {
 
   async listRecent(limit: number) {
     const incidents = await this.prisma.incident.findMany({
+      where: { service: { isActive: true } },
       include: { service: { select: { name: true } } },
       orderBy: { startedAt: 'desc' },
       take: limit,

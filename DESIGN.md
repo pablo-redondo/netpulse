@@ -30,7 +30,7 @@ Selección deliberada de 10 servicios públicos, cubriendo los 3 tipos de check:
 | 9.9.9.9 (Quad9 DNS) | DNS | Resuelve `cloudflare.com`, mide tiempo (resolver enfocado en seguridad, aporta variedad) |
 | github.com:443 | TCP | Conexión TCP pura al puerto 443 (sin handshake HTTP), mide tiempo de conexión |
 | 1.1.1.1:53 | TCP | Conexión TCP al puerto 53 de un resolver DNS público (DNS también corre sobre TCP, no solo UDP) |
-| smtp.gmail.com:587 | TCP | Conexión TCP a un puerto SMTP conocido — variedad de protocolos más allá de web/DNS |
+| imap.gmail.com:993 | TCP | Conexión TCP a un puerto de correo — variedad de protocolos más allá de web/DNS. Antes era el SMTP (587), pero Render bloquea esos puertos en el plan gratuito y salía caído siempre |
 
 Esto da 4 HTTP, 3 DNS, 3 TCP — variedad real, no relleno.
 
