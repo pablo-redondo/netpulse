@@ -70,7 +70,7 @@ function exchangeFor(service: MonitoredService, latest: CheckResult | null): Exc
         title: 'Como un navegador',
         explain: service.expectedContent
           ? `Pide la página y comprueba dos cosas: que el código sea menor que 400 y que el texto «${service.expectedContent}» aparezca en ella.`
-          : 'Pide la página siguiendo redirecciones. Es correcto si el código de respuesta es menor que 400.',
+          : 'Pide la página siguiendo redirecciones. Es correcto si el código de respuesta es menor que 400, o si el servicio pide ir más despacio.',
         peer: target.replace(/^https?:\/\//, ''),
         steps: [
           { from: 'us', text: 'GET /' },
