@@ -10,6 +10,7 @@ import { CheckRunner } from '@netpulse/checks';
 import { CENTRAL_PROBE_ID, checkIntervalMs } from '../consensus/intervals';
 import { ProbesService } from '../probes/probes.service';
 import { RoundsService } from '../probes/rounds.service';
+import { RetentionService } from '../retention/retention.service';
 import { ServicesService } from '../services/services.service';
 
 const CHECK_INTERVAL_NAME = 'monitored-services-check';
@@ -26,6 +27,7 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
     private readonly checkRunner: CheckRunner,
     private readonly roundsService: RoundsService,
     private readonly probesService: ProbesService,
+    private readonly retention: RetentionService,
   ) {}
 
   onModuleInit() {
@@ -73,6 +75,7 @@ export class ScheduleService implements OnModuleInit, OnModuleDestroy {
       ]);
       await this.probesService.reportSilentProbes();
       this.logger.log(`Ran ${checks.length} checks`);
+      await this.retention.purgeIfDue();
     } catch (error) {
       this.logger.error(
         `La ronda de comprobaciones falló entera (¿base de datos inaccesible?): ${

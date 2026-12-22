@@ -264,14 +264,19 @@ pero no tiene latencia, y si lo dejas en el denominador va tirando la media
 hacia abajo aunque ninguna de las respuestas reales haya ido más lenta. Por eso
 hay una columna aparte, `latencyChecks`, que es la que se usa para promediar.
 
-`CheckResult` no se tira: es la única vista donde se ve el mensaje de error
-concreto de cada fallo, y la pantalla de detalle la usa para listar las últimas
-comprobaciones. Simplemente no se consulta para nada que tenga que agregar
-mucho histórico.
+`CheckResult` es la única tabla con el mensaje de error concreto de cada fallo.
+De ella salen las últimas comprobaciones de cada servicio y los informes de las
+caídas, pero no se consulta para nada que tenga que agregar mucho histórico.
+
+Con el servidor despierto entran unas 6.000 filas al día por sonda, y el plan
+gratuito de Neon se queda en 0,5 GB. Así que una vez al día se borran las de más
+de 90 días, menos las que van desde un día antes de cada caída hasta un día
+después: esas se quedan para que su informe siga entero. La disponibilidad y las
+gráficas no se enteran, porque salen de `HourlyStat`, que no se borra.
 
 `Probe` es cada punto de medida, y `Vote` lo último que cada sonda ha visto de
-cada servicio. `Vote` se podría deducir de `CheckResult`, pero esa tabla no para
-de crecer y el consenso se consulta en cada carga del panel.
+cada servicio. `Vote` se podría deducir de `CheckResult`, pero esa tabla es
+enorme y el consenso se consulta en cada carga del panel.
 
 `Slowdown` son los tramos en los que un servicio iba mucho más lento de lo
 normal. Va aparte de `Incident` porque no resta disponibilidad.

@@ -18,6 +18,7 @@ import { AppModule } from '../src/app.module';
 import { NotificationsService } from '../src/notifications/notifications.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RoundsService } from '../src/probes/rounds.service';
+import { RetentionService } from '../src/retention/retention.service';
 
 // Contra un Postgres real: la idempotencia y los cerrojos son garantias de la
 // base de datos, y con mocks solo se estaria comprobando el mock.
@@ -647,6 +648,79 @@ describe('Sondas (e2e)', () => {
         services[1],
       ]);
       await http().get('/incidents/no-existe').expect(404);
+    });
+  });
+
+  describe('limpieza de comprobaciones antiguas', () => {
+    const daysAgo = (days: number) =>
+      new Date(Date.now() - days * 24 * 60 * MINUTE);
+
+    const check = (serviceId: string, days: number) => ({
+      id: `${services.indexOf(serviceId)}-${days}`,
+      serviceId,
+      timestamp: daysAgo(days),
+      success: true,
+    });
+
+    const left = async () =>
+      (await prisma.checkResult.findMany({ select: { id: true } }))
+        .map((row) => row.id)
+        .sort();
+
+    it('borra solo lo antiguo que no rodea a una caida', async () => {
+      const [a, b] = services;
+      await prisma.checkResult.createMany({
+        data: [
+          ...[1, 89.9, 90.1, 119.5, 120, 121.5, 122.5, 200].map((days) =>
+            check(a, days),
+          ),
+          // La caida es de otro servicio: aqui no protege nada.
+          check(b, 120),
+        ],
+      });
+      await prisma.incident.create({
+        data: {
+          serviceId: a,
+          startedAt: daysAgo(121),
+          resolvedAt: daysAgo(120),
+        },
+      });
+
+      expect(await app.get(RetentionService).purge()).toBe(4);
+      expect(await left()).toEqual(
+        ['0-1', '0-89.9', '0-119.5', '0-120', '0-121.5'].sort(),
+      );
+    });
+
+    it('no toca nada de una caida que sigue abierta', async () => {
+      const [a] = services;
+      await prisma.checkResult.createMany({
+        data: [check(a, 95), check(a, 110)],
+      });
+      await prisma.incident.create({
+        data: { serviceId: a, startedAt: daysAgo(100) },
+      });
+      expect(await app.get(RetentionService).purge()).toBe(1);
+      expect(await left()).toEqual(['0-95']);
+    });
+
+    it('va por tandas y deja intacto el resumen por horas', async () => {
+      const [a] = services;
+      await prisma.checkResult.createMany({
+        data: Array.from({ length: 25 }, (_, i) => check(a, 100 + i)),
+      });
+      await prisma.hourlyStat.create({
+        data: {
+          serviceId: a,
+          hourBucket: daysAgo(100),
+          totalChecks: 12,
+          successChecks: 12,
+        },
+      });
+      const before = await prisma.hourlyStat.findMany();
+      expect(await app.get(RetentionService).purge(new Date(), 10)).toBe(25);
+      expect(await left()).toEqual([]);
+      expect(await prisma.hourlyStat.findMany()).toEqual(before);
     });
   });
 });

@@ -74,8 +74,11 @@ forth; `shared-types` keeps them from drifting silently.
 - `incidents/incidents.service.ts` — `evaluate()` compares consensus with open
   incidents under a Postgres advisory lock. Nothing else writes `Incident`.
 - `incidents/incident-report.service.ts` — read-only reconstruction of an incident
-  from `CheckResult`. Depends on raw checks being kept: any future retention
-  policy must account for it.
+  from `CheckResult`. Depends on raw checks being kept around outages.
+- `retention/retention.service.ts` — deletes `CheckResult` rows older than 90 days,
+  once a day after a round, in batches. Keeps everything within a day of an
+  incident so its report still works. Never touches `HourlyStat`. Must stay well
+  above the 7 days agents may take to deliver, or redelivery would double count.
 - `history/merge-hourly-stats.ts` — sums checks across probes but takes latency
   from a single reference probe; averaging locations would fake latency jumps.
 - `slowdowns/` — latency anomalies. `pace.ts` holds the pure rules (median + MAD
