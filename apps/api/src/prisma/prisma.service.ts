@@ -1,11 +1,18 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '#prisma/client';
+
+// Los 5 s de Prisma se quedan cortos con Neon recien despertado.
+export const TRANSACTION = { maxWait: 15_000, timeout: 30_000 };
 
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
   constructor() {
     super({
@@ -17,7 +24,8 @@ export class PrismaService
     await this.$connect();
   }
 
-  async onModuleDestroy() {
+  // Lo ultimo de todo, cuando el resto de modulos ya ha terminado.
+  async onApplicationShutdown() {
     await this.$disconnect();
   }
 }

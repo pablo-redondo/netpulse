@@ -1,20 +1,12 @@
 import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import { ConsensusService } from '../consensus/consensus.service';
 import { ServicesService } from '../services/services.service';
 import { HistoryService } from './history.service';
+import { parseHours } from './parse-hours';
 
-const DEFAULT_HOURS = 24;
-const MAX_HOURS = 720; // 30 dias
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
-
-function parseHours(hoursParam?: string): number {
-  const parsed = Number(hoursParam);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_HOURS;
-  }
-  return Math.min(parsed, MAX_HOURS);
-}
 
 function parseLimit(limitParam?: string): number {
   const parsed = Number(limitParam);
@@ -29,12 +21,16 @@ export class HistoryController {
   constructor(
     private readonly historyService: HistoryService,
     private readonly servicesService: ServicesService,
+    private readonly consensusService: ConsensusService,
   ) {}
 
   @Get('status')
   async getStatus(@Param('id') id: string) {
     await this.servicesService.findOne(id);
-    return this.historyService.getLatestResult(id);
+    return this.historyService.getLatestResult(
+      id,
+      await this.consensusService.getForService(id),
+    );
   }
 
   @Get('uptime')

@@ -1,7 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import { connect } from 'node:tls';
-import { CheckType } from '#prisma/client';
-import type { CheckOutcome, CheckStrategy } from '../checks.interface';
+import { CheckType } from '@netpulse/shared-types';
+import type { CheckOutcome, CheckStrategy } from './types';
 
 const TIMEOUT_MS = 10_000;
 // Por debajo de este margen el certificado se considera "en riesgo" y el
@@ -9,7 +8,6 @@ const TIMEOUT_MS = 10_000;
 const WARN_WITHIN_DAYS = 14;
 
 // Target format: "host" o "host:port" (443 por defecto), ej. "github.com"
-@Injectable()
 export class TlsCheckStrategy implements CheckStrategy {
   readonly type = CheckType.TLS;
 

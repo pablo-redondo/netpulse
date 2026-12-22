@@ -16,22 +16,60 @@ enum CheckType {
 }
 
 model MonitoredService {
-  id              String   @id @default(cuid())
-  name            String   @unique
+  id              String    @id @default(cuid())
+  name            String    @unique
   type            CheckType
-  target          String   // URL para HTTP, hostname para DNS, "host:port" para TCP/TLS
-  vlanGroup       String?  // agrupacion ilustrativa para la vista de topologia
+  target          String // URL para HTTP, hostname para DNS, "host:port" para TCP/TLS
+  vlanGroup       String? // agrupacion ilustrativa para la vista de topologia
   // Solo para HTTP: si esta presente, el check tambien falla si la respuesta
   // no contiene este texto (verificacion de contenido, no solo de status).
   expectedContent String?
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
 
   results     CheckResult[]
   hourlyStats HourlyStat[]
   incidents   Incident[]
+  votes       Vote[]
 
   @@index([isActive])
+}
+
+// Un punto de medida. El propio servidor es una fila mas (id "central"), sin
+// token porque no pasa por la red para entregar sus resultados.
+model Probe {
+  id           String    @id @default(cuid())
+  name         String    @unique
+  location     String?
+  // SHA-256 del token. El token en claro solo se enseña al crearlo.
+  tokenHash    String?   @unique
+  createdAt    DateTime  @default(now())
+  revokedAt    DateTime?
+  lastSeenAt   DateTime?
+  lastRoundAt  DateTime? // cuando midio su ronda mas reciente
+  blind        Boolean   @default(false) // esa ronda fallo casi entera
+  offlineSince DateTime? // evita repetir el aviso de sonda desconectada
+
+  results     CheckResult[]
+  hourlyStats HourlyStat[]
+  votes       Vote[]
+}
+
+// Lo ultimo que cada sonda ha visto de cada servicio. Se podria deducir de
+// CheckResult, pero esa tabla crece sin parar y esto se consulta en cada carga
+// del panel.
+model Vote {
+  probeId      String
+  probe        Probe            @relation(fields: [probeId], references: [id], onDelete: Cascade)
+  serviceId    String
+  service      MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  success      Boolean
+  latencyMs    Int?
+  errorMessage String?
+  measuredAt   DateTime
+
+  @@id([probeId, serviceId])
+  @@index([serviceId])
 }
 
 model CheckResult {
@@ -41,13 +79,23 @@ model CheckResult {
   timestamp     DateTime         @default(now())
   success       Boolean
   latencyMs     Int?
-  statusCode    Int?             // solo relevante para HTTP
+  statusCode    Int? // solo relevante para HTTP
   errorMessage  String?
-  certExpiresAt DateTime?        // solo relevante para TLS
+  certExpiresAt DateTime? // solo relevante para TLS
   // Detalle tecnico especifico del protocolo (header Server, IPs resueltas,
   // cifra TLS, offset NTP...). Informativo, no participa en success/fail.
   details       String?
 
+  probeId String  @default("central")
+  probe   Probe   @relation(fields: [probeId], references: [id], onDelete: Cascade)
+  // Identificador de la ronda, generado por quien mide. Con la restriccion de
+  // abajo, reenviar una ronda que ya habia llegado no la duplica. Es null en
+  // las filas anteriores a las sondas.
+  roundId String?
+  // false: la sonda estaba sin red. Se guarda, pero no cuenta para nada.
+  trusted Boolean @default(true)
+
+  @@unique([probeId, roundId, serviceId])
   @@index([serviceId, timestamp(sort: Desc)])
 }
 
@@ -55,12 +103,15 @@ model CheckResult {
 // fallido y se cierra en el primer check que vuelve a tener exito. Evita
 // tener que derivar "esta caido desde cuando" escaneando CheckResult.
 model Incident {
-  id         String           @id @default(cuid())
-  serviceId  String
-  service    MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  startedAt  DateTime         @default(now())
-  resolvedAt DateTime?
-  cause      String?
+  id          String           @id @default(cuid())
+  serviceId   String
+  service     MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  startedAt   DateTime         @default(now())
+  resolvedAt  DateTime?
+  cause       String?
+  // Quien lo confirmo y cuantas sondas podian votar en ese momento.
+  confirmedBy String[]         @default([])
+  witnesses   Int              @default(1)
 
   @@index([serviceId, resolvedAt])
   @@index([startedAt(sort: Desc)])
@@ -72,7 +123,9 @@ model HourlyStat {
   id            String           @id @default(cuid())
   serviceId     String
   service       MonitoredService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  hourBucket    DateTime         // truncado a la hora
+  probeId       String           @default("central")
+  probe         Probe            @relation(fields: [probeId], references: [id], onDelete: Cascade)
+  hourBucket    DateTime // truncado a la hora
   totalChecks   Int
   successChecks Int
   // Comprobaciones que devolvieron latencia. Es el denominador de
@@ -81,6 +134,6 @@ model HourlyStat {
   latencyChecks Int              @default(0)
   avgLatencyMs  Float?
 
-  @@unique([serviceId, hourBucket])
+  @@unique([serviceId, probeId, hourBucket])
   @@index([serviceId, hourBucket(sort: Desc)])
 }

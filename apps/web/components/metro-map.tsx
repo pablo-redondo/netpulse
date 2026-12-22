@@ -30,13 +30,13 @@ function shortName(name: string): string {
  */
 export function MetroMap({ overviews }: { overviews: ServiceOverview[] }) {
   const groups = new Map<string, Station[]>();
-  for (const { service, latest, uptime } of overviews) {
+  for (const { service, latest, consensus, uptime } of overviews) {
     const key = service.vlanGroup ?? 'Sin grupo';
     const station = {
       id: service.id,
       name: service.name,
       type: service.type,
-      state: stateOf(latest, uptime.uptimePercent),
+      state: stateOf(latest, uptime.uptimePercent, consensus),
       latency: latest?.latencyMs ?? null,
     };
     groups.set(key, [...(groups.get(key) ?? []), station]);

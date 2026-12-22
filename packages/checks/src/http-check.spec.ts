@@ -1,4 +1,4 @@
-import { HttpCheckStrategy } from './http-check.strategy';
+import { HttpCheckStrategy } from './http-check';
 
 function mockFetchResolvedWith(
   status: number,
@@ -168,5 +168,15 @@ describe('HttpCheckStrategy', () => {
     expect(outcome.success).toBe(false);
     expect(outcome.latencyMs).toBeNull();
     expect(outcome.errorMessage).toMatch(/abort/i);
+  });
+
+  it('enseña el motivo real de un fallo de red, no "fetch failed"', async () => {
+    jest.spyOn(global, 'fetch').mockRejectedValue(
+      new TypeError('fetch failed', {
+        cause: new Error('getaddrinfo ENOTFOUND github.test'),
+      }),
+    );
+    const outcome = await new HttpCheckStrategy().run('https://github.test');
+    expect(outcome.errorMessage).toBe('getaddrinfo ENOTFOUND github.test');
   });
 });

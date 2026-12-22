@@ -34,11 +34,11 @@ pnpm build       # pnpm -r build
 pnpm lint        # pnpm -r lint
 pnpm format      # prettier --write over the whole repo
 
-pnpm test                    # runs apps/api tests only (apps/web has none)
+pnpm test                    # every package with tests (apps/web has none)
 cd apps/api && pnpm test
-cd apps/api && pnpm test -- checks/strategies/http-check.strategy   # single file
+cd packages/checks && pnpm test -- http-check   # single file
 cd apps/api && pnpm test:watch
-cd apps/api && pnpm test:e2e
+cd apps/api && pnpm test:e2e   # real Postgres; DB name must end in _test (it wipes data)
 ```
 
 Set `CHECK_INTERVAL_MS=15000` in `apps/api/.env` when developing so you don't
@@ -49,6 +49,8 @@ wait 5 minutes between check rounds.
 ```
 apps/api                 NestJS + Prisma + PostgreSQL (backend)
 apps/web                 Next.js App Router, server components only (frontend)
+apps/agent               Standalone probe, bundled to one file (dist/agent.js)
+packages/checks          Check strategies, run by both apps/api and apps/agent
 packages/shared-types    CheckType / MonitoredService / CheckResult shared by both
 ```
 
@@ -57,18 +59,24 @@ forth; `shared-types` keeps them from drifting silently.
 
 ### Backend (`apps/api/src`)
 
-- `checks/strategies/*` — one strategy per check type (`http`, `dns`, `tcp`,
-  `tls`, `ntp`), all implementing `CheckStrategy` (`checks.interface.ts`).
-  `ChecksService` dispatches on the service's `type` field. Adding a new
-  check type means adding a strategy here — it doesn't touch the scheduler.
-- `schedule/schedule.service.ts` — single `@nestjs/schedule` interval
-  (`CHECK_INTERVAL_MS`, default 300000ms) that loads active services, runs
-  all checks in parallel via `Promise.allSettled` (so one timeout can't sink
-  the others), and persists each result.
-- `incidents/incidents.service.ts` — derives incidents from success/failure
-  transitions in `CheckResult` (opens on first failure after a healthy run,
-  closes on first success after a down run); nothing writes `Incident` rows
-  directly.
+- `packages/checks` (outside the API) — one strategy per check type, all
+  implementing `CheckStrategy`; `CheckRunner` dispatches on `type` and never
+  rejects. Framework-free on purpose: server and agent must measure the same way
+  or their votes aren't comparable.
+- `schedule/schedule.service.ts` — single interval (`CHECK_INTERVAL_MS`,
+  default 300000ms). Builds the server's own round and hands it to
+  `RoundsService` as probe `central`, the same path agents use.
+- `probes/rounds.service.ts` — the only entry point for results. Idempotent via
+  unique `(probeId, roundId, serviceId)`; locks the `Probe` row so concurrent
+  deliveries can't race on `HourlyStat`.
+- `consensus/` — pure rules in `consensus.ts` (strict majority, blind rounds,
+  incident transitions). Blind and silent probes don't vote.
+- `incidents/incidents.service.ts` — `evaluate()` compares consensus with open
+  incidents under a Postgres advisory lock. Nothing else writes `Incident`.
+- `history/merge-hourly-stats.ts` — sums checks across probes but takes latency
+  from a single reference probe; averaging locations would fake latency jumps.
+- `AGENT_HEARTBEAT_MS` is 1h, not 5min, because every contact wakes Render and
+  burns Neon's free compute hours. Agents report state changes immediately.
 - `notifications/notifications.service.ts` — posts to `ALERT_WEBHOOK_URL`
   (Discord/Slack incoming webhook) on incident open/resolve. No-op if unset.
 - `history/hourly-stat.util.ts` — pure function `accumulateHourlyStat`,
@@ -85,7 +93,7 @@ forth; `shared-types` keeps them from drifting silently.
   session state that pgBouncer transaction pooling doesn't give you.
 
 Data model: `MonitoredService` → `CheckResult` (raw, one row per check, used
-for recent-checks detail) and `HourlyStat` (per-service-per-hour aggregate
+for recent-checks detail) and `HourlyStat` (per-service-per-probe-per-hour aggregate
 that dashboard queries actually read, so a 30-day uptime query touches ~720
 rows instead of ~8600). `Incident` is derived, never written directly.
 

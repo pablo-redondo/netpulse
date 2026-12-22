@@ -1,66 +1,78 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { SchedulerRegistry } from '@nestjs/schedule';
-import { ChecksService } from '../checks/checks.service';
-import { HistoryService } from '../history/history.service';
+import { randomUUID } from 'node:crypto';
+import { CheckRunner } from '@netpulse/checks';
+import { CENTRAL_PROBE_ID, checkIntervalMs } from '../consensus/intervals';
+import { ProbesService } from '../probes/probes.service';
+import { RoundsService } from '../probes/rounds.service';
 import { ServicesService } from '../services/services.service';
-import { IncidentsService } from '../incidents/incidents.service';
 
 const CHECK_INTERVAL_NAME = 'monitored-services-check';
-const DEFAULT_INTERVAL_MS = 300_000;
 
 @Injectable()
-export class ScheduleService implements OnModuleInit {
+export class ScheduleService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ScheduleService.name);
+
+  private currentRound: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly schedulerRegistry: SchedulerRegistry,
-    private readonly configService: ConfigService,
     private readonly servicesService: ServicesService,
-    private readonly checksService: ChecksService,
-    private readonly historyService: HistoryService,
-    private readonly incidentsService: IncidentsService,
+    private readonly checkRunner: CheckRunner,
+    private readonly roundsService: RoundsService,
+    private readonly probesService: ProbesService,
   ) {}
 
   onModuleInit() {
-    const intervalMs =
-      Number(this.configService.get('CHECK_INTERVAL_MS')) ||
-      DEFAULT_INTERVAL_MS;
-    const interval = setInterval(() => void this.runChecks(), intervalMs);
+    const intervalMs = checkIntervalMs();
+    const interval = setInterval(() => this.startRound(), intervalMs);
     this.schedulerRegistry.addInterval(CHECK_INTERVAL_NAME, interval);
     this.logger.log(`Scheduler started, checking every ${intervalMs}ms`);
 
-    void this.runChecks();
+    this.startRound();
   }
 
-  // Una ronda nunca puede tumbar el proceso. El `Promise.allSettled` de abajo
-  // aisla el fallo de un servicio concreto, pero todo lo que queda fuera de el
-  // —leer la lista de servicios— se ejecuta contra la base de datos: si esta
-  // no responde, la promesa rechazaba, nadie la capturaba (las dos llamadas
-  // son `void this.runChecks()`) y Node mataba el proceso por unhandled
-  // rejection. En Render eso se traducia en un bucle de reinicio que se
-  // llevaba por delante tambien los endpoints de lectura y el health check.
-  // Ahora se registra el error y el intervalo sigue vivo para reintentarlo.
+  // Al apagar se espera a la ronda en curso: si no, seguiria escribiendo con la
+  // base de datos ya desconectada.
+  async onModuleDestroy() {
+    if (this.schedulerRegistry.doesExist('interval', CHECK_INTERVAL_NAME)) {
+      this.schedulerRegistry.deleteInterval(CHECK_INTERVAL_NAME);
+    }
+    await this.currentRound;
+  }
+
+  private startRound() {
+    this.currentRound = this.runChecks();
+  }
+
+  // Una ronda nunca puede tumbar el proceso: nadie espera su promesa, asi que una
+  // promesa rechazada (la base de datos no responde) mataria a Node y en Render
+  // eso es un bucle de reinicio que se lleva por delante tambien la lectura.
+  // Se registra el error y el intervalo sigue vivo para reintentarlo.
   private async runChecks(): Promise<void> {
     try {
       const services = await this.servicesService.findAllActive();
-
-      const results = await Promise.allSettled(
-        services.map(async (service) => {
-          const outcome = await this.checksService.execute(service);
-          await this.historyService.record(service.id, outcome);
-          await this.incidentsService.recordOutcome(service, outcome);
-          return outcome;
-        }),
+      const measuredAt = new Date();
+      // CheckRunner no rechaza nunca: un servicio que revienta es un resultado
+      // fallido mas y no impide comprobar el resto.
+      const checks = await Promise.all(
+        services.map(async (service) => ({
+          serviceId: service.id,
+          ...(await this.checkRunner.execute(service)),
+        })),
       );
 
-      const failed = results.filter((result) => result.status === 'rejected');
-      if (failed.length > 0) {
-        this.logger.warn(
-          `${failed.length}/${services.length} checks failed unexpectedly`,
-        );
-      }
-      this.logger.log(`Ran ${results.length} checks`);
+      // El servidor entrega su ronda por el mismo camino que los agentes.
+      await this.roundsService.record(CENTRAL_PROBE_ID, [
+        { id: randomUUID(), measuredAt, checks },
+      ]);
+      await this.probesService.reportSilentProbes();
+      this.logger.log(`Ran ${checks.length} checks`);
     } catch (error) {
       this.logger.error(
         `La ronda de comprobaciones falló entera (¿base de datos inaccesible?): ${

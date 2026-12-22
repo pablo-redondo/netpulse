@@ -16,7 +16,7 @@ jest.mock('node:tls', () => ({
   },
 }));
 
-import { TlsCheckStrategy } from './tls-check.strategy';
+import { TlsCheckStrategy } from './tls-check';
 
 describe('TlsCheckStrategy', () => {
   let strategy: TlsCheckStrategy;

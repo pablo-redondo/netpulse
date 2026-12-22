@@ -1,11 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { ScheduleService } from './schedule.service';
-import type { ConfigService } from '@nestjs/config';
 import type { SchedulerRegistry } from '@nestjs/schedule';
-import type { ChecksService } from '../checks/checks.service';
-import type { HistoryService } from '../history/history.service';
+import type { CheckRunner } from '@netpulse/checks';
+import type { ProbesService } from '../probes/probes.service';
+import type { Round, RoundsService } from '../probes/rounds.service';
 import type { ServicesService } from '../services/services.service';
-import type { IncidentsService } from '../incidents/incidents.service';
+import { ScheduleService } from './schedule.service';
 
 const OK = {
   success: true,
@@ -17,23 +16,24 @@ const OK = {
 describe('ScheduleService', () => {
   let intervals: NodeJS.Timeout[];
   let findAllActive: jest.Mock;
-  let execute: jest.Mock;
   let record: jest.Mock;
-  let recordOutcome: jest.Mock;
   let errorSpy: jest.SpyInstance;
   let service: ScheduleService;
 
+  // Deja correr la ronda inicial, que se lanza con `void`.
+  const start = async () => {
+    service.onModuleInit();
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+
   beforeEach(() => {
     intervals = [];
-    findAllActive = jest.fn().mockResolvedValue([]);
-    execute = jest.fn().mockResolvedValue(OK);
+    findAllActive = jest.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]);
     record = jest.fn().mockResolvedValue(undefined);
-    recordOutcome = jest.fn().mockResolvedValue(undefined);
     errorSpy = jest
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => {});
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
 
     service = new ScheduleService(
       {
@@ -41,11 +41,14 @@ describe('ScheduleService', () => {
           intervals.push(interval);
         },
       } as unknown as SchedulerRegistry,
-      { get: () => '300000' } as unknown as ConfigService,
       { findAllActive } as unknown as ServicesService,
-      { execute } as unknown as ChecksService,
-      { record } as unknown as HistoryService,
-      { recordOutcome } as unknown as IncidentsService,
+      {
+        execute: jest.fn().mockResolvedValue(OK),
+      } as unknown as CheckRunner,
+      { record } as unknown as RoundsService,
+      {
+        reportSilentProbes: jest.fn().mockResolvedValue(undefined),
+      } as unknown as ProbesService,
     );
   });
 
@@ -58,46 +61,29 @@ describe('ScheduleService', () => {
   // se invoca con `void`, Node mataba el proceso por unhandled rejection. En
   // Render eso era un bucle de reinicio que tumbaba tambien los endpoints de
   // lectura y el health check.
-  it('sobrevive a una base de datos inaccesible en vez de tumbar el proceso', async () => {
-    findAllActive.mockRejectedValue(new Error('Can not reach database server'));
+  it.each([
+    ['al leer los servicios', () => findAllActive],
+    ['al guardar la ronda', () => record],
+  ])('sobrevive a una base de datos inaccesible %s', async (_when, mock) => {
+    mock().mockRejectedValue(new Error('Can not reach database server'));
 
-    service.onModuleInit();
-    // Deja correr la ronda inicial, que se lanza con `void`.
-    await new Promise((resolve) => setImmediate(resolve));
+    await start();
 
     expect(errorSpy).toHaveBeenCalledWith(
       expect.stringContaining('Can not reach database server'),
     );
-  });
-
-  it('un servicio que revienta no impide comprobar el resto', async () => {
-    findAllActive.mockResolvedValue([
-      {
-        id: 'a',
-        name: 'A',
-        type: 'HTTP',
-        target: 'https://a',
-        expectedContent: null,
-      },
-      {
-        id: 'b',
-        name: 'B',
-        type: 'HTTP',
-        target: 'https://b',
-        expectedContent: null,
-      },
-    ]);
-    record.mockRejectedValueOnce(new Error('fallo al persistir'));
-
-    service.onModuleInit();
-    await new Promise((resolve) => setImmediate(resolve));
-
-    expect(execute).toHaveBeenCalledTimes(2);
-    expect(errorSpy).not.toHaveBeenCalled();
-  });
-
-  it('registra el intervalo con el valor de CHECK_INTERVAL_MS', () => {
-    service.onModuleInit();
     expect(intervals).toHaveLength(1);
+  });
+
+  it('entrega la ronda del servidor como una sonda mas', async () => {
+    await start();
+
+    const [probeId, rounds] = record.mock.calls[0] as [string, Round[]];
+    expect(probeId).toBe('central');
+    expect(rounds).toHaveLength(1);
+    expect(rounds[0].checks).toEqual([
+      { serviceId: 'a', ...OK },
+      { serviceId: 'b', ...OK },
+    ]);
   });
 });

@@ -96,18 +96,65 @@ bajo nivel, que no depende de ningún binario del sistema.
 ## Incidentes y alertas
 
 Cada comprobación fallida no genera ruido por sí sola: lo que importa es el
-tramo continuo de caída, no cada intento individual. `IncidentsService` abre
-un incidente en el primer fallo tras un tramo sano y lo cierra en el primer
-éxito tras uno caído; los fallos repetidos mientras el incidente sigue abierto
-no crean nada nuevo. Cada servicio tiene su propio histórico de incidentes
-(`GET /services/:id/incidents`), y hay un feed global con los más recientes de
-todos (`GET /incidents/recent`), que es lo que alimenta la página de estado
-pública.
+tramo continuo de caída, no cada intento individual. `IncidentsService` abre un
+incidente cuando la mayoría de las sondas deja de ver un servicio y lo cierra
+cuando la mayoría lo recupera; mientras tanto, los fallos repetidos no crean
+nada nuevo. Cada incidente guarda quién lo confirmó y cuántas sondas votaban.
 
 Si se configura `ALERT_WEBHOOK_URL` (un webhook entrante de Discord o Slack),
 `NotificationsService` manda un aviso al abrir y al resolver cada incidente.
 Sin esa variable, no pasa nada: es una función opcional, pensada para no ser
-un requisito para que el resto de NetPulse funcione.
+un requisito para que el resto de NetPulse funcione. También avisa si una sonda
+deja de dar señales.
+
+## Las sondas: medir desde varios sitios
+
+Durante un tiempo NetPulse medía solo desde Render, y eso tiene un problema de
+base: cuando algo no responde, no puedes saber si se ha caído el servicio o si
+la que falla es tu propia conexión. La única forma de distinguirlo es preguntar
+desde otro sitio.
+
+Para eso está el agente (`apps/agent`): un programa pequeño que se instala donde
+quieras, hace las mismas comprobaciones que el servidor y le manda los
+resultados. El servidor es una sonda más y su ronda entra por el mismo código.
+Cómo instalar una está en [`apps/agent/README.md`](./apps/agent/README.md).
+
+**Cómo se decide.** Mayoría estricta de las sondas que votan. Con una sola,
+manda ella. Con dos, tienen que coincidir. Con tres, bastan dos. En un empate no
+se abre ni se cierra nada, que es lo que evita un baile de avisos cuando las
+sondas están divididas.
+
+**Quién no vota.** La que lleva hora y media sin dar señales, y la que se ha
+quedado sin red. Lo segundo se nota porque le falla casi todo a la vez: el
+catálogo son empresas distintas, y es bastante más probable un router apagado
+que una caída simultánea de todas. El corte está en el 60 % porque una caída
+gorda de Cloudflare arrastraría en torno a un tercio del catálogo, y eso sí hay
+que contarlo. Las medidas de una sonda sin red se guardan, pero no entran en la
+disponibilidad.
+
+**Qué pasa si el servidor no está.** El agente sigue midiendo, guarda las rondas
+en disco (hasta una semana) y las entrega al volver. Si manda algo y no le llega
+la respuesta, lo reenvía: cada ronda lleva un identificador y una restricción
+única en Postgres descarta lo repetido, así que no se cuenta dos veces.
+
+**Por qué el agente habla poco.** Lo natural sería enviar cada cinco minutos,
+pero cada envío despierta a Render y a Neon, y tenerlos siempre encendidos se
+come las horas de cómputo del plan gratuito. Así que solo avisa al momento si
+cambia algo, y si no, una vez a la hora con todo lo acumulado. El silencio
+también informa: quiere decir "todo sigue igual". Las entregas van en punto para
+que varias sondas despierten al servidor una vez, y no una cada una.
+
+**Las latencias no se promedian entre sondas.** Oregón y Madrid miden cosas
+distintas, y la media daría un salto cada vez que una se desconecta sin que el
+servicio hubiera cambiado. La gráfica usa la sonda que más horas cubre, y en el
+detalle de cada servicio se ve lo que mide cada una.
+
+**Seguridad.** Cada sonda tiene su token. Se enseña una sola vez, en la base de
+datos solo está su hash y se puede revocar al momento. El agente únicamente hace
+conexiones salientes, y el catálogo lo reparte el servidor: con un token se
+puede informar sobre los servicios que ya existen, nunca añadir un destino. Lo
+que sí podría hacer un token robado es mentir, y por eso una sola sonda no basta
+para abrir un incidente en cuanto hay otras votando.
 
 ## La vista de topología es ilustrativa
 
@@ -138,7 +185,9 @@ Es un monorepo con pnpm workspaces:
 ```
 apps/api     backend NestJS + Prisma + PostgreSQL
 apps/web     frontend Next.js (App Router) + Tailwind
-packages/shared-types   tipos que comparten los dos
+apps/agent   la sonda que se instala en otros sitios
+packages/checks         las comprobaciones, que ejecutan el servidor y el agente
+packages/shared-types   tipos que comparten todos
 ```
 
 Elegí monorepo en lugar de dos repos separados sobre todo por
@@ -147,26 +196,25 @@ Elegí monorepo en lugar de dos repos separados sobre todo por
 workspace evita el clásico baile de duplicar interfaces y que se desincronicen
 sin que te enteres hasta que algo peta en producción.
 
-En el backend, cada tipo de comprobación es una estrategia con la misma
-interfaz (`CheckStrategy`), y `ChecksService` elige cuál usar según el campo
-`type` del servicio. Añadir un cuarto tipo de check no toca el scheduler ni
-nada más. El scheduler en sí es un único intervalo de `@nestjs/schedule` que
-lee los servicios activos, lanza todos los checks en paralelo con
-`Promise.allSettled` —para que un timeout no se lleve por delante a los demás—
-y guarda cada resultado.
+Cada tipo de comprobación es una estrategia con la misma interfaz
+(`CheckStrategy`), y `CheckRunner` elige cuál usar según el campo `type` del
+servicio. Viven en `packages/checks` porque las ejecutan tanto el servidor como
+el agente: si cada uno tuviera las suyas, sus votos no serían comparables. El
+scheduler es un único intervalo de `@nestjs/schedule` que lee los servicios
+activos, lanza todos los checks en paralelo y entrega la ronda.
 
 El frontend son server components que consumen la API directamente. No hay
 llamadas desde el navegador, así que tampoco hay CORS que configurar.
 
 ## El modelo de datos
 
-Hay cuatro tablas, y las dos últimas son las interesantes:
+Estas son las tablas:
 
 `MonitoredService` es cada cosa que se vigila. `CheckResult` es cada
 comprobación individual, con su timestamp, su latencia, si fue bien y el
 mensaje de error si fue mal.
 
-`HourlyStat` es un agregado por servicio y hora: cuántos checks hubo, cuántos
+`HourlyStat` es un agregado por servicio, sonda y hora: cuántos checks hubo, cuántos
 salieron bien y la latencia media. Existe porque calcular un uptime del último
 mes contando filas de `CheckResult` significa recorrer unas 8.600 filas por
 servicio, y eso en cada carga del panel. Con el agregado, la misma consulta
@@ -185,8 +233,12 @@ concreto de cada fallo, y la pantalla de detalle la usa para listar las últimas
 comprobaciones. Simplemente no se consulta para nada que tenga que agregar
 mucho histórico.
 
-`Incident` es la cuarta tabla, y no la escribe nadie a mano: la mantiene
-`IncidentsService` a partir de las transiciones de estado de cada servicio
+`Probe` es cada punto de medida, y `Vote` lo último que cada sonda ha visto de
+cada servicio. `Vote` se podría deducir de `CheckResult`, pero esa tabla no para
+de crecer y el consenso se consulta en cada carga del panel.
+
+`Incident` no la escribe nadie a mano: la mantiene `IncidentsService` a partir
+de lo que decide el consenso
 (ver "Incidentes y alertas" más arriba). Un incidente sin `resolvedAt` es uno
 que sigue abierto ahora mismo.
 
@@ -205,7 +257,7 @@ cd apps/api
 docker compose up -d          # Postgres en el 5432
 cp .env.example .env
 pnpm prisma:migrate           # aplica las migraciones
-pnpm prisma:seed              # mete los 10 servicios
+pnpm prisma:seed              # mete los 21 servicios
 ```
 
 El seed usa upsert por nombre, así que se puede volver a ejecutar sin
@@ -236,8 +288,10 @@ En `apps/api`:
 | `DIRECT_URL` | `DATABASE_URL` | Cadena sin pooler, solo para `prisma migrate deploy`. En local se omite |
 | `PORT` | `3000` | Puerto del backend. El `.env.example` lo pone en `3001` para no chocar con Next |
 | `CHECK_INTERVAL_MS` | `300000` | Cada cuánto se lanza la ronda de comprobaciones |
+| `AGENT_HEARTBEAT_MS` | `3600000` | Cada cuánto dan señales los agentes si no hay novedades |
+| `CENTRAL_PROBE_LOCATION` | — | Opcional. Ubicación del servidor en la página de sondas |
 | `ALERT_WEBHOOK_URL` | — | Opcional. Webhook de Discord/Slack para avisos de caída/recuperación |
-| `SEED_SECRET` | — | Opcional en local. Protege `POST /admin/seed` (cabecera `Authorization: Bearer …`); en Render lo genera el blueprint |
+| `SEED_SECRET` | — | Opcional en local. Protege todo lo que cuelga de `/admin` (cabecera `Authorization: Bearer …`); en Render lo genera el blueprint |
 
 En `apps/web`:
 
@@ -247,9 +301,9 @@ En `apps/web`:
 
 ## La API
 
-Todo es de solo lectura. No hay endpoints de escritura a propósito: la lista de
-servicios es fija y se siembra con el seed, así que no hay nada que crear desde
-fuera y tampoco autenticación que proteger.
+Lo público es de solo lectura. La lista de servicios es fija y se siembra con el
+seed, así que no hay nada que crear desde fuera. Lo que escribe (las sondas y la
+administración) va con credenciales y está más abajo.
 
 | Endpoint | Qué devuelve |
 |---|---|
@@ -261,13 +315,24 @@ fuera y tampoco autenticación que proteger.
 | `GET /services/:id/checks?limit=20` | Últimas comprobaciones en crudo, con errores |
 | `GET /services/:id/history.csv?hours=24` | El histórico horario, como CSV descargable |
 | `GET /services/:id/incidents?limit=20` | Incidentes (caídas) de ese servicio |
+| `GET /services/:id/probes?hours=24` | Cómo ve ese servicio cada sonda, y qué decide el consenso |
+| `GET /probes` | Las sondas y su estado |
 | `GET /incidents/recent?limit=20` | Los incidentes más recientes de todos los servicios |
 
 `hours` admite hasta 720 (30 días) y `limit` hasta 100; por encima de eso se
 recorta. Si el id no existe, 404.
 
-Hay una excepción a "todo es de solo lectura": `POST /admin/seed`, protegido
-por `SEED_SECRET`, que vuelve a sembrar el catálogo de servicios. Existe
+Con credenciales:
+
+| Endpoint | Credencial | Qué hace |
+|---|---|---|
+| `GET /agent/config` | Token de sonda | Qué tiene que comprobar el agente y cada cuánto |
+| `POST /agent/rounds` | Token de sonda | Entrega rondas de comprobaciones |
+| `POST /admin/probes` | `SEED_SECRET` | Da de alta una sonda y devuelve su token, una sola vez |
+| `DELETE /admin/probes/:id` | `SEED_SECRET` | Revoca una sonda. Su histórico se conserva |
+| `POST /admin/seed` | `SEED_SECRET` | Vuelve a sembrar el catálogo |
+
+`POST /admin/seed` vuelve a sembrar el catálogo de servicios. Existe
 porque el plan free de Render no da acceso a Shell ni a Jobs, así que es la
 única forma de sembrar la base de datos de producción sin salir de la red
 interna de Render (ver "Despliegue" más abajo).
@@ -289,8 +354,8 @@ endpoint **no acepta datos del cliente**: siembra el catálogo fijo de
 
 ## Sobre el panel
 
-El panel tiene cuatro pantallas: el listado de servicios, el detalle de cada
-uno, la topología y una página de estado (`/status`) pensada para compartir,
+El panel tiene cinco pantallas: el listado de servicios, el detalle de cada
+uno, la topología, las sondas y una página de estado (`/status`) pensada para compartir,
 que tiñe la cabecera de azul, amarillo o coral según cómo estén las cosas.
 
 Lo primero que se ve es una gráfica de crestas con los 21 servicios apilados.
@@ -343,12 +408,16 @@ puede cambiar desde la cabecera. Las animaciones se apagan si tienes activado
 ## Tests
 
 ```bash
-pnpm test          # desde la raíz, o
-cd apps/api && pnpm test
+pnpm test                                 # todo menos lo que necesita base de datos
+
+createdb netpulse_test                    # una aparte: estos tests borran datos
+export DATABASE_URL=postgresql://netpulse:netpulse@localhost:5432/netpulse_test
+pnpm --filter @netpulse/api prisma:migrate
+pnpm --filter @netpulse/api test:e2e
 ```
 
-Están centrados en las dos zonas donde un fallo pasaría desapercibido a
-simple vista: las tres estrategias de check y el agregado de `HourlyStat`.
+Están centrados en las zonas donde un fallo pasaría desapercibido a simple
+vista: las comprobaciones, los agregados, el consenso y la entrega de rondas.
 
 Las estrategias van con `fetch`, `dns.Resolver` y `net.Socket` mockeados
 —no salen a internet de verdad al testear—, y cubren tanto el parseo del
@@ -361,6 +430,18 @@ El agregado de `HourlyStat` tiene su aritmética sacada a una función pura,
 datos. Uno de esos tests reproduce literalmente el bug que se coló la primera
 vez: una secuencia `100, 200, timeout, 300` tiene que dar de media 200, no
 187.5.
+
+La entrega de rondas y los incidentes van contra un Postgres de verdad, porque
+lo que garantizan (que nada se cuente dos veces, que dos rondas simultáneas no
+abran dos incidentes) lo garantiza la base de datos: con mocks solo estaría
+comprobando el mock. Para fiarme de esos tests quité los cerrojos a propósito, y
+fallan los que tienen que fallar.
+
+El agente se prueba con un reloj simulado: una hora de silencio, un servidor
+caído o un reinicio a medias se comprueban en milisegundos.
+
+Todo esto corre en GitHub Actions en cada push, junto con el lint, el build de
+Cloudflare, las migraciones desde cero y la imagen Docker del agente.
 
 ## Despliegue
 

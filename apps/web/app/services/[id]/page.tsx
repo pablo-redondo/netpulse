@@ -7,6 +7,7 @@ import { ChecksTable } from '@/components/checks-table';
 import { HistoryTable } from '@/components/history-table';
 import { IncidentList } from '@/components/incident-list';
 import { LatencyChart } from '@/components/latency-chart';
+import { ProbeViews } from '@/components/probe-views';
 import { ProtocolExchange } from '@/components/protocol-exchange';
 import { RangeFilter, parseRange, rangePhrase } from '@/components/range-filter';
 import { StateMark } from '@/components/state-mark';
@@ -16,6 +17,7 @@ import {
   getRecentChecks,
   getService,
   getServiceIncidents,
+  getServiceProbes,
   getStatus,
   getUptime,
 } from '@/lib/api';
@@ -52,6 +54,9 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
       getHistory(id, hours),
       getRecentChecks(id, 20),
       getServiceIncidents(id, 10),
+      // La web y la API se despliegan por separado: si esta aún no conoce las
+      // sondas, la página sale igualmente, sin esa sección.
+      getServiceProbes(id, hours).catch(() => null),
     ]);
   } catch (error) {
     if (!(error instanceof ApiUnavailableError)) throw error;
@@ -59,9 +64,9 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
     if (error.cause instanceof Error && error.cause.message.startsWith('404')) notFound();
     return <ApiUnavailable />;
   }
-  const [service, latest, uptime, history, checks, incidents] = data;
+  const [service, latest, uptime, history, checks, incidents, views] = data;
 
-  const state = stateOf(latest, uptime.uptimePercent);
+  const state = stateOf(latest, uptime.uptimePercent, views?.consensus);
   const measured = history.filter((stat) => stat.avgLatencyMs !== null);
   const typical = median(measured.map((stat) => stat.avgLatencyMs as number));
   const slowest = measured.reduce<(typeof measured)[number] | null>(
@@ -120,6 +125,12 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
         </div>
       </dl>
 
+      {views && (
+        <section className="section wrap">
+          <ProbeViews views={views} />
+        </section>
+      )}
+
       <section className="section wrap">
         <ProtocolExchange service={service} latest={latest} />
       </section>
@@ -132,7 +143,10 @@ export default async function ServiceDetailPage(props: PageProps<'/services/[id]
               Descargar histórico en CSV
             </a>
           </div>
-          <ChecksTable checks={checks} />
+          <ChecksTable
+            checks={checks}
+            probeNames={new Map(views?.probes.map(({ probe }) => [probe.id, probe.name]))}
+          />
           <HistoryTable stats={history} />
         </div>
         <div>

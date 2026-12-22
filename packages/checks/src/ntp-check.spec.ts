@@ -21,7 +21,7 @@ jest.mock('node:dgram', () => ({
   },
 }));
 
-import { NtpCheckStrategy } from './ntp-check.strategy';
+import { NtpCheckStrategy } from './ntp-check';
 
 const NTP_EPOCH_OFFSET_SECONDS = 2_208_988_800;
 

@@ -46,6 +46,9 @@ services:
         sync: false
       - key: CHECK_INTERVAL_MS
         value: "300000"
+      # Lo que sale en la pagina de sondas como ubicacion del servidor.
+      - key: CENTRAL_PROBE_LOCATION
+        value: Oregón
       - key: SEED_SECRET
         generateValue: true
       # Opcional: URL de un webhook de Discord/Slack para alertas de caidas

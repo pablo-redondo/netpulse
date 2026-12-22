@@ -1,16 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
-
-const DEFAULT_HOURS = 24;
-const MAX_HOURS = 720; // 30 dias
-
-function parseHours(hoursParam?: string): number {
-  const parsed = Number(hoursParam);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return DEFAULT_HOURS;
-  }
-  return Math.min(parsed, MAX_HOURS);
-}
+import { parseHours } from '../history/parse-hours';
 
 @Controller('dashboard')
 export class DashboardController {

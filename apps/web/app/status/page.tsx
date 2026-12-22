@@ -38,10 +38,10 @@ export default async function StatusPage() {
   }
   const [overviews, incidents] = data;
 
-  const services = overviews.map(({ service, latest, uptime, history }) => ({
+  const services = overviews.map(({ service, latest, consensus, uptime, history }) => ({
     id: service.id,
     name: service.name,
-    state: stateOf(latest, uptime.uptimePercent),
+    state: stateOf(latest, uptime.uptimePercent, consensus),
     uptime: uptime.uptimePercent,
     checkedAt: latest?.timestamp ?? '',
     buckets: toBuckets(history, 24),
@@ -54,7 +54,7 @@ export default async function StatusPage() {
   const summary = [
     down.length > 0 && `${joinNames(down)} no ${down.length === 1 ? 'responde' : 'responden'}.`,
     unstable.length > 0 &&
-      `${joinNames(unstable)} ${unstable.length === 1 ? 'responde, pero ha' : 'responden, pero han'} fallado a ratos en las últimas 24 horas.`,
+      `${joinNames(unstable)} ${unstable.length === 1 ? 'falla' : 'fallan'} a ratos o desde algún sitio.`,
     down.length + unstable.length === 0
       ? `${services.length} servicios vigilados, sin fallos reseñables en las últimas 24 horas.`
       : `El resto va bien.`,
