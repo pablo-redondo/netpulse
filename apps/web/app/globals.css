@@ -256,26 +256,119 @@
       display: none;
     }
   }
+  /* El pie es el fondo del armario: siempre oscuro, sea cual sea el tema o el
+     estado, así que fija sus propios colores en vez de heredar los del hero. */
   .site-footer {
+    --hero-ink: #f1f7f6;
+    --trace: #45d694;
     margin-top: auto;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 0.925rem;
+    background: #0a252c;
+    color: #b9d0d4;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
     .wrap {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 1rem 3rem;
-      padding-block: 2rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 clamp(1.5rem, 6vw, 6rem);
+      padding-bottom: 2rem;
+      @media (width >= 48rem) {
+        grid-template-columns: minmax(0, 1fr) 9rem 13rem;
+      }
     }
-    p {
-      max-width: 34rem;
+    h2 {
+      font-size: 1.0625rem;
+      font-weight: 650;
+      color: var(--hero-ink);
+      margin-bottom: 0.35rem;
     }
-    a {
-      color: var(--ink);
+    li a {
+      display: inline-block;
+      padding-block: 0.3rem;
       text-decoration: underline;
-      text-underline-offset: 0.2em;
+      text-decoration-color: transparent;
+      text-underline-offset: 0.25em;
+      transition: color 0.15s, text-decoration-color 0.15s;
+      &:hover {
+        color: var(--hero-ink);
+        text-decoration-color: var(--cable);
+      }
     }
+    a:focus-visible {
+      outline-color: var(--hero-ink);
+    }
+    .wordmark {
+      color: var(--hero-ink);
+      margin-bottom: 0.6rem;
+    }
+  }
+  .drop {
+    --length: 2.25rem;
+    > p {
+      max-width: 27rem;
+    }
+    @media (width >= 48rem) {
+      --length: 4rem;
+    }
+    @media (width < 48rem) {
+      /* Los cables solo pueden colgar del borde: la marca baja y va sin él. */
+      &:first-child {
+        grid-column: 1 / -1;
+        order: 1;
+        margin-top: 2rem;
+        .drop-cable,
+        .drop-jack {
+          display: none;
+        }
+      }
+    }
+  }
+  .drop-cable {
+    display: block;
+    width: 0.4rem;
+    height: var(--length);
+    margin-left: 1.13rem;
+    background: linear-gradient(
+      90deg,
+      var(--cable),
+      color-mix(in oklab, var(--cable), #fff 30%) 40%,
+      color-mix(in oklab, var(--cable), #000 30%)
+    );
+  }
+  .drop-jack {
+    display: block;
+    width: 3rem;
+    margin: 0 0 1rem -0.17rem;
+  }
+  .drop-hole {
+    fill: #041115;
+    stroke: rgb(255 255 255 / 0.35);
+  }
+  .drop-plug {
+    fill: #7e898b;
+  }
+  .drop-pins {
+    fill: none;
+    stroke: #e3b74a;
+    stroke-width: 1.6;
+  }
+  .drop-boot {
+    fill: var(--cable);
+  }
+  .drop-grip {
+    fill: none;
+    stroke: rgb(0 0 0 / 0.35);
+    stroke-width: 1.6;
+  }
+  .footer-end {
+    order: 2;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 3rem;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgb(255 255 255 / 0.14);
+    font-size: 0.925rem;
   }
 
   /* Hero ----------------------------------------------------------------- */
