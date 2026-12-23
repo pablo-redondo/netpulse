@@ -233,7 +233,7 @@ pesada (no hace falta layout dinámico, la posición de VLANs es fija/manual).
   Blueprint-as-code (`render.yaml`) que deja el backend y la base de datos
   reproducibles desde el propio repo, sin configuración manual en el
   dashboard.
-- **Frontend (Next.js/React)** → Vercel.
+- **Frontend (Next.js/React)** → Cloudflare Workers, con OpenNext.
 - **Comunicación**: el frontend llama al backend vía HTTPS (REST) desde
   server components, nunca desde el navegador — así no hace falta CORS
   aunque frontend y backend vivan en dominios distintos. Igual que en
@@ -278,10 +278,9 @@ netpulse/
 Despliegue: en Render el `render.yaml` de la raíz define build/start con
 `pnpm --filter @netpulse/api ...` en vez de fijar un "root directory", porque
 `pnpm --filter` ya detecta el workspace subiendo directorios y así el build
-puede compilar primero `shared-types`. Vercel sí usa el "root directory"
-(`apps/web`) porque ahí el framework se detecta automáticamente; el mismo
-problema de orden se resuelve con un hook `prebuild` en `apps/web/package.json`
-que compila `shared-types` antes de `next build`.
+puede compilar primero `shared-types`. En Cloudflare el mismo
+problema de orden se resuelve con los hooks `prebuild` y `prebuild:cf` de
+`apps/web/package.json`, que compilan `shared-types` antes que la web.
 
 ---
 
