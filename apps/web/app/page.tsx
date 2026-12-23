@@ -1,27 +1,13 @@
 import Link from 'next/link';
 import { ApiUnavailable } from '@/components/api-unavailable';
+import { CheckPath } from '@/components/check-path';
 import { LatencyScale } from '@/components/latency-scale';
 import { RangeFilter, parseRange, rangePhrase } from '@/components/range-filter';
 import { ServiceDirectory } from '@/components/service-directory';
 import { SwitchPanel } from '@/components/switch-panel';
 import { ApiUnavailableError, getDashboard, type ServiceOverview } from '@/lib/api';
-import {
-  formatCount,
-  formatRelative,
-  formatUptime,
-  joinNames,
-  stateOf,
-  type ServiceState,
-} from '@/lib/format';
+import { formatRelative, formatUptime, joinNames, SEVERITY, stateOf } from '@/lib/format';
 import { toBuckets } from '@/lib/series';
-
-const SEVERITY: Record<ServiceState, number> = {
-  down: 0,
-  unstable: 1,
-  slow: 2,
-  unknown: 3,
-  up: 4,
-};
 
 export default async function DashboardPage(props: PageProps<'/'>) {
   const hours = parseRange((await props.searchParams).hours);
@@ -46,7 +32,10 @@ export default async function DashboardPage(props: PageProps<'/'>) {
   }));
   const down = services.filter((service) => service.state === 'down');
   const slow = services.filter((service) => service.state === 'slow');
-  const newest = overviews.map(({ latest }) => latest?.timestamp ?? '').sort().at(-1);
+  const newest = overviews
+    .map(({ latest }) => latest?.timestamp ?? '')
+    .sort()
+    .at(-1);
   const checks = overviews.reduce((sum, o) => sum + o.uptime.totalChecks, 0);
   const correct = overviews.reduce((sum, o) => sum + o.uptime.successChecks, 0);
 
@@ -55,9 +44,11 @@ export default async function DashboardPage(props: PageProps<'/'>) {
       <section className="hero">
         <div className="wrap">
           <div className="hero-head">
-            <h1>{headline(services.length, down.length)}</h1>
-            <div className="hero-side">
-              <p>
+            <div>
+              <h1>{headline(services.length, down.length)}</h1>
+              <p className="hero-lead">
+                NetPulse comprueba cada cinco minutos si siguen en pie unos cuantos servicios
+                públicos de internet.{' '}
                 {down.length > 0 && (
                   <>
                     Sin respuesta de{' '}
@@ -72,12 +63,10 @@ export default async function DashboardPage(props: PageProps<'/'>) {
                 )}
                 {slow.length > 0 &&
                   `${slow.length === 1 ? 'Va más lento' : 'Van más lentos'} de lo normal: ${joinNames(slow.map((service) => service.name))}. `}
-                {checks > 0
-                  ? `${formatUptime((correct / checks) * 100)} de ${formatCount(checks)} comprobaciones correctas en ${rangePhrase(hours)}.`
-                  : `Todavía no hay comprobaciones en ${rangePhrase(hours)}.`}
+                {checks === 0 && `Todavía no hay comprobaciones en ${rangePhrase(hours)}.`}
               </p>
-              <RangeFilter basePath="/" hours={hours} />
             </div>
+            <RangeFilter basePath="/" hours={hours} />
           </div>
           {services.length > 0 && (
             <SwitchPanel
@@ -105,6 +94,11 @@ export default async function DashboardPage(props: PageProps<'/'>) {
               hours={hours}
               rows={[...services].sort((a, b) => SEVERITY[a.state] - SEVERITY[b.state])}
             />
+          </section>
+
+          <section className="section wrap">
+            <h2>Qué pasa en cada ronda</h2>
+            <CheckPath />
           </section>
 
           <section className="section wrap">

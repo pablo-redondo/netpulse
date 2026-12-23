@@ -202,17 +202,16 @@ hacer descubrimiento real de topología (eso requeriría acceso a la
 infraestructura del usuario, fuera de alcance de un proyecto sobre servicios
 públicos).
 
-**Diseño**: vista tipo "diagrama de red" con nodos agrupados visualmente por
-`vlanGroup` (campo del esquema, ej. `"VLAN 10 - Web"`, `"VLAN 20 - DNS"`,
-`"VLAN 30 - Infra"`), cada grupo dentro de un rectángulo/subred ilustrado con
-su rango CIDR simulado (ej. `10.0.10.0/24`) puramente decorativo/asignado a
-mano al crear el servicio. Un nodo central "Gateway/Router" (SVG) conecta los
-grupos, con líneas cuyo color refleja el estado agregado del grupo (verde =
-todo OK, ámbar = degradado, rojo = caído).
+**Diseño**: un rack. Arriba el router y debajo un switch por `vlanGroup`, unido
+a él con un latiguillo de su color. Cada servicio es un puerto RJ45: con cable si
+responde, vacío y con el LED en rojo si está caído. Cada switch lleva una
+pantalla con los servicios que responden y la latencia mediana del grupo. El
+color del cable identifica la VLAN, no su estado: el estado va en los puertos.
 
-**Implementación**: SVG estático generado en el frontend (React) a partir de
-los datos de `services` + su último `CheckResult`, sin librería de grafos
-pesada (no hace falta layout dinámico, la posición de VLANs es fija/manual).
+**Implementación**: componentes de servidor con SVG y CSS grid
+(`components/rack.tsx`, `components/port.tsx`), sin librería de grafos. No hace
+falta layout dinámico: los cables se dibujan sabiendo que los switches miden
+todos lo mismo, así que en escritorio esa altura igual es obligatoria.
 
 **Aviso explícito en el README** (sección dedicada, no solo una nota al pie):
 
@@ -224,7 +223,35 @@ pesada (no hace falta layout dinámico, la posición de VLANs es fija/manual).
 > demostrar comprensión del concepto de segmentación, no realizar network
 > discovery.
 
-## 6. Plan de despliegue
+## 6. Interfaz
+
+**Idea**: todo sale de un armario de comunicaciones. No es decoración encima de
+un panel genérico: el puerto, el cable y el LED son la forma de leer el dato.
+
+**Reglas que siguen todas las pantallas**
+
+- El titular dice el resultado ("Un servicio de 21 no responde"), no el nombre de
+  la sección. La explicación va debajo, no en una columna aparte.
+- Lo que falla va primero. El orden está en `SEVERITY` (`lib/format.ts`).
+- El estado nunca va solo en el color: siempre hay silueta y texto.
+- Lo que va bien se escribe en gris para que destaque lo que no.
+
+**Decisiones**
+
+| Decisión | Por qué |
+|---|---|
+| *Container queries* en el listado | Su forma depende del hueco que tiene, no de la ventana |
+| Tablas que pasan a fichas, sin desplazamiento lateral | En el móvil la columna cortada era justo la de la respuesta |
+| Botón para parar los LED (`data-leds` en `<html>`) | WCAG 2.2.2: algo que parpadea sin fin tiene que poder pararse. "Reducir movimiento" no basta, porque mucha gente no sabe que existe |
+| El LED parado se queda encendido | Apagado significaría otra cosa |
+| `<ViewTransition>` de React | Fundido entre páginas sin librerías; donde no hay soporte, la navegación es la de siempre |
+| Animación por *scroll* detrás de `@supports` | Es un adorno: sin ella el cable sale entero |
+| Contenido hasta 104rem, texto hasta 44rem | Las gráficas ganan con el ancho; los párrafos pierden |
+
+Las animaciones respetan `prefers-reduced-motion`, incluido el fundido entre
+páginas.
+
+## 7. Plan de despliegue
 
 - **Backend (NestJS + Postgres)** → Render, como proceso persistente (Web
   Service, no serverless), porque `@nestjs/schedule` necesita un proceso
@@ -246,7 +273,7 @@ pesada (no hace falta layout dinámico, la posición de VLANs es fija/manual).
   decisión/trade-off documentada también en el README (free tier = gaps en
   el histórico durante el sueño; plan pago = monitorización continua real).
 
-## 7. Estructura de repos
+## 8. Estructura de repos
 
 **Recomendación: monorepo con pnpm workspaces**, a diferencia del patrón de
 dos repos de restaurant-api/restaurant-web.

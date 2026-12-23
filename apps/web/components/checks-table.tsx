@@ -14,7 +14,7 @@ export function ChecksTable({
   const hasCode = checks.some((check) => check.statusCode !== null);
   const severalProbes = new Set(checks.map((check) => check.probeId)).size > 1;
   return (
-    <div className="table-scroll">
+    <div className="table-scroll is-log">
       <table>
         <thead>
           <tr>
@@ -29,9 +29,9 @@ export function ChecksTable({
         <tbody>
           {checks.map((check) => (
             <tr key={check.id}>
-              <td>{formatDateTime(check.timestamp, true)}</td>
-              {severalProbes && <td>{probeNames.get(check.probeId) ?? 'Retirada'}</td>}
-              <td>
+              <td className="log-time">{formatDateTime(check.timestamp, true)}</td>
+              {severalProbes && <td className="log-probe">{probeNames.get(check.probeId) ?? 'Retirada'}</td>}
+              <td className="log-state">
                 {check.trusted === false ? (
                   <StateMark state="unknown" label="Descartada" />
                 ) : (
@@ -41,9 +41,9 @@ export function ChecksTable({
                   />
                 )}
               </td>
-              <td>{formatLatency(check.latencyMs)}</td>
-              {hasCode && <td>{check.statusCode ?? '—'}</td>}
-              <td>
+              <td className="log-latency">{formatLatency(check.latencyMs)}</td>
+              {hasCode && <td className="log-code">{check.statusCode ?? '—'}</td>}
+              <td className="log-answer">
                 {check.trusted === false
                   ? 'La sonda estaba sin conexión'
                   : (check.errorMessage ?? check.details ?? '—')}

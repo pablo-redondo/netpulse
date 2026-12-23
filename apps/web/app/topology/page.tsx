@@ -18,11 +18,11 @@ export default async function TopologyPage() {
     <section className="hero is-full">
       <div className="wrap">
         <div className="hero-head">
-          <h1>La red, en un rack</h1>
+          <div>
+            <h1>La red, en un rack</h1>
           {/* El aviso va antes del dibujo: hay que saber qué se está viendo
               antes de interpretarlo. */}
-          <div className="hero-side">
-            <p>
+            <p className="hero-lead">
               Las VLAN, las subredes y el router son ilustrativos y están asignados a mano:
               NetPulse no escanea ni descubre redes. El estado de cada puerto sí es real.
             </p>

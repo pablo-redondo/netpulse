@@ -22,7 +22,7 @@ export function ThemeToggle() {
   };
 
   return (
-    <button type="button" onClick={toggle} className="theme-toggle" aria-label="Cambiar entre tema claro y oscuro">
+    <button type="button" onClick={toggle} className="theme-toggle icon-button" aria-label="Cambiar entre tema claro y oscuro">
       <svg viewBox="0 0 20 20" aria-hidden className="icon-moon">
         <path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z" />
       </svg>

@@ -9,7 +9,7 @@ export function ProbeViews({ views }: { views: ServiceProbes }) {
     <>
       <h2>Desde dónde se ve</h2>
       <p className="lead">{describeConsensus(views.consensus)}</p>
-      <div className="table-scroll">
+      <div className="table-scroll is-stacked">
         <table>
           <thead>
             <tr>
@@ -24,11 +24,11 @@ export function ProbeViews({ views }: { views: ServiceProbes }) {
           <tbody>
             {views.probes.map(({ probe, vote, ...stats }) => (
               <tr key={probe.id}>
-                <td>
+                <th scope="row">
                   <strong>{probe.name}</strong>
                   {probe.location && `, ${probe.location}`}
-                </td>
-                <td>
+                </th>
+                <td data-label="Lo que ve">
                   {probe.state === 'online' && vote ? (
                     <StateMark
                       state={vote.success ? 'up' : 'down'}
@@ -41,15 +41,15 @@ export function ProbeViews({ views }: { views: ServiceProbes }) {
                     />
                   )}
                 </td>
-                <td>
+                <td data-label="Latencia media">
                   {formatLatency(stats.avgLatencyMs)}
                   {stats.isLatencyReference && views.probes.length > 1 && (
                     <span className="quiet"> (la de la gráfica)</span>
                   )}
                 </td>
-                <td>{stats.baseline ? formatLatency(stats.baseline.typicalMs) : 'Aprendiendo'}</td>
-                <td>{formatUptime(stats.uptimePercent)}</td>
-                <td>{vote ? formatRelative(vote.measuredAt) : '—'}</td>
+                <td data-label="Lo normal">{stats.baseline ? formatLatency(stats.baseline.typicalMs) : 'Aprendiendo'}</td>
+                <td data-label="Disponibilidad">{formatUptime(stats.uptimePercent)}</td>
+                <td data-label="Último dato">{vote ? formatRelative(vote.measuredAt) : '—'}</td>
               </tr>
             ))}
           </tbody>

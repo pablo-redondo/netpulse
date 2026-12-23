@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/wordmark';
 
-const REPO_URL = 'https://github.com/pablo-redondo/netpulse';
+export const REPO_URL = 'https://github.com/pablo-redondo/netpulse';
 
 /** Un latiguillo que baja desde el borde y se enchufa en el bloque. */
 function Drop({ cable, children }: { cable: 'a' | 'b' | 'c'; children: ReactNode }) {

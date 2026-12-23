@@ -32,19 +32,19 @@ export function ApiUnavailable() {
     <section className="hero is-waiting">
       <div className="wrap">
         <div className="hero-head">
-          <h1>{exhausted ? 'El servidor no responde' : 'Despertando al servidor'}</h1>
-          <div className="hero-side">
-            <p role="status">
+          <div>
+            <h1>{exhausted ? 'El servidor no responde' : 'Despertando al servidor'}</h1>
+            <p className="hero-lead" role="status">
               {exhausted
                 ? 'Lleva más de un minuto sin contestar, así que esta vez no es solo que estuviera dormido.'
                 : 'El backend duerme cuando nadie lo visita y tarda alrededor de un minuto en volver. La página se actualizará sola.'}
             </p>
-            {exhausted && (
-              <button type="button" className="button" onClick={() => setAttempts(0)}>
-                Volver a intentarlo
-              </button>
-            )}
           </div>
+          {exhausted && (
+            <button type="button" className="button" onClick={() => setAttempts(0)}>
+              Volver a intentarlo
+            </button>
+          )}
         </div>
         <IdleSwitch off={exhausted} />
       </div>

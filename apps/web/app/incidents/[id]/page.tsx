@@ -92,9 +92,7 @@ export default async function IncidentPage(props: PageProps<'/incidents/[id]'>) 
                   {service.type}, {service.target}
                 </span>
               </p>
-            </div>
-            <div className="hero-side">
-              <p>
+              <p className="hero-lead">
                 {open ? 'Lleva caído ' : 'Estuvo caído '}
                 <strong>{durationOf(report)}</strong>.{' '}
                 {incident.witnesses > 1 &&
@@ -152,7 +150,8 @@ export default async function IncidentPage(props: PageProps<'/incidents/[id]'>) 
         ) : (
           <>
             <p className="lead related-lead">
-              Empezaron con menos de diez minutos de diferencia, así que pueden tener la misma causa.
+              Empezaron con menos de diez minutos de diferencia, así que pueden tener la misma
+              causa.
             </p>
             <IncidentList incidents={related} showServiceName />
           </>

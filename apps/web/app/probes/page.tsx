@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ApiUnavailable } from '@/components/api-unavailable';
+import { Port } from '@/components/port';
 import { StateGlyph } from '@/components/state-mark';
 import { ApiUnavailableError, getProbes } from '@/lib/api';
 import { describeProbe, PROBE_GLYPH, PROBE_LABEL } from '@/lib/probes';
@@ -49,9 +50,9 @@ export default async function ProbesPage() {
       <section className="hero">
         <div className="wrap">
           <div className="hero-head">
-            <h1>{headline(voting)}</h1>
-            <div className="hero-side">
-              <p>
+            <div>
+              <h1>{headline(voting)}</h1>
+              <p className="hero-lead">
                 Si algo no responde, puede estar caído o puede fallar la conexión de quien
                 pregunta. Preguntando desde varios sitios se distingue.
               </p>
@@ -60,6 +61,7 @@ export default async function ProbesPage() {
           <ul className="probes">
             {probes.map((probe) => (
               <li key={probe.id} className="plate">
+                <Port state={PROBE_GLYPH[probe.state]} type="" />
                 <p className="probe-state">
                   <StateGlyph state={PROBE_GLYPH[probe.state]} />
                   {PROBE_LABEL[probe.state]}
@@ -84,11 +86,11 @@ export default async function ProbesPage() {
                 aria-label={`${votes.filter((vote) => !vote).length} de ${votes.length} sondas no llegan`}
               >
                 {votes.map((vote, i) => (
-                  <StateGlyph key={i} state={vote ? 'up' : 'down'} />
+                  <Port key={i} state={vote ? 'up' : 'down'} type="" />
                 ))}
               </span>
-              <strong>{verdict}</strong>
-              <span>{why}</span>
+              <h3>{verdict}</h3>
+              <p>{why}</p>
             </li>
           ))}
         </ul>
@@ -96,11 +98,22 @@ export default async function ProbesPage() {
 
       <section className="section wrap">
         <h2>Quién no vota</h2>
-        <p className="lead">
-          Una sonda a la que le falla casi todo a la vez se ha quedado sin red: son empresas
-          distintas, y es más probable un router apagado que una caída de todas. Sus medidas se
-          guardan, pero no cuentan. Tampoco vota la que lleva hora y media sin dar señales.
-        </p>
+        <div className="columns">
+          <div>
+            <h3>La que se ha quedado sin red</h3>
+            <p>
+              Si a una sonda le falla casi todo a la vez, es más probable un router apagado que una
+              caída de empresas distintas. Sus medidas se guardan, pero no cuentan.
+            </p>
+          </div>
+          <div>
+            <h3>La que no da señales</h3>
+            <p>
+              A la hora y media de silencio deja de votar. Cuando vuelve, entrega lo que midió
+              mientras tanto y recupera el voto.
+            </p>
+          </div>
+        </div>
       </section>
     </>
   );

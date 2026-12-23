@@ -10,6 +10,7 @@ import {
   formatRelative,
   formatUptime,
   joinNames,
+  SEVERITY,
   stateOf,
   worstState,
   type ServiceState,
@@ -64,16 +65,19 @@ export default async function StatusPage() {
       ? `${services.length} servicios vigilados, sin fallos reseñables en las últimas 24 horas.`
       : `El resto va bien.`,
   ].filter(Boolean);
-  const newest = services.map((service) => service.checkedAt).sort().at(-1);
+  const newest = services
+    .map((service) => service.checkedAt)
+    .sort()
+    .at(-1);
 
   return (
     <>
       <section className="hero" data-tone={verdict}>
         <div className="wrap">
           <div className="hero-head">
-            <h1>{VERDICT[verdict]}</h1>
-            <div className="hero-side">
-              <p>
+            <div>
+              <h1>{VERDICT[verdict]}</h1>
+              <p className="hero-lead">
                 {summary.join(' ')}
                 {newest && ` Última comprobación ${formatRelative(newest)}.`}
               </p>
@@ -85,34 +89,37 @@ export default async function StatusPage() {
       <section className="section wrap">
         <h2>Últimas 24 horas</h2>
         <ul className="status-grid">
-          {services.map((service) => (
-            <li key={service.id}>
-              <Link href={`/services/${service.id}`}>
-                <span className="status-name">
-                  <StateGlyph state={service.state} />
-                  {service.name}
-                  <span className="sr-only">{stateLabel(service.state)}</span>
-                </span>
-                <span className="status-uptime">{formatUptime(service.uptime)}</span>
-                <AvailabilityStrip
-                  buckets={service.buckets}
-                  label={`Disponibilidad hora a hora: ${formatUptime(service.uptime)} en total`}
-                />
-              </Link>
-            </li>
-          ))}
+          {services
+            .toSorted((a, b) => SEVERITY[a.state] - SEVERITY[b.state])
+            .map((service) => (
+              <li key={service.id}>
+                <Link href={`/services/${service.id}`}>
+                  <span className="status-name">
+                    <StateGlyph state={service.state} />
+                    {service.name}
+                    <span className="sr-only">{stateLabel(service.state)}</span>
+                  </span>
+                  <span className="status-uptime">{formatUptime(service.uptime)}</span>
+                  <AvailabilityStrip
+                    buckets={service.buckets}
+                    label={`Disponibilidad hora a hora: ${formatUptime(service.uptime)} en total`}
+                  />
+                </Link>
+              </li>
+            ))}
         </ul>
       </section>
 
-      <section className="section wrap">
-        <h2>Últimas caídas</h2>
-        <IncidentList incidents={incidents} showServiceName />
-      </section>
-
-      <section className="section wrap">
-        <h2>Últimas ralentizaciones</h2>
-        <SlowdownList slowdowns={slowdowns} showServiceName />
-      </section>
+      <div className="section wrap pair">
+        <section>
+          <h2>Últimas caídas</h2>
+          <IncidentList incidents={incidents} showServiceName />
+        </section>
+        <section>
+          <h2>Últimas ralentizaciones</h2>
+          <SlowdownList slowdowns={slowdowns} showServiceName />
+        </section>
+      </div>
     </>
   );
 }
