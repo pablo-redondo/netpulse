@@ -219,7 +219,7 @@ haga.
 
 Lo que sí es real en ese diagrama es el estado de cada nodo, que sale de las
 comprobaciones que el scheduler ha hecho de verdad. Si un puerto
-está caída o inestable, se marca con su color y su símbolo.
+está caído o inestable, se marca con su color y su símbolo.
 
 La vista está ahí porque agrupar servicios por segmento y ver de un vistazo qué
 parte de la red está tocada es una forma útil de mirar un panel, y porque quería
@@ -232,7 +232,7 @@ Es un monorepo con pnpm workspaces:
 
 ```
 apps/api     backend NestJS + Prisma + PostgreSQL
-apps/web     frontend Next.js (App Router) + Tailwind
+apps/web     frontend Next.js (App Router), con CSS y SVG propios
 apps/agent   la sonda que se instala en otros sitios
 packages/checks         las comprobaciones, que ejecutan el servidor y el agente
 packages/shared-types   tipos que comparten todos
@@ -646,4 +646,7 @@ públicos del catálogo.
 
 Lo que falta:
 
-- Las capturas de pantalla de este README, con datos reales acumulados.
+- Una segunda sonda. De momento solo mide el servidor, desde Oregón, así que el
+  voto todavía es suyo.
+- Un plan de pago en Render, para que el servidor no se duerma y el histórico no
+  tenga huecos.

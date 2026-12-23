@@ -13,7 +13,7 @@ import type {
 
 const API_URL = process.env.NETPULSE_API_URL ?? 'http://localhost:3001';
 
-// El backend vive en un proceso persistente (Render/Railway). En planes con
+// El backend vive en un proceso persistente (Render). En planes con
 // cold-start la primera peticion tras un periodo inactivo puede tardar
 // bastante, asi que damos margen y reintentamos una vez antes de rendirnos.
 const FIRST_TRY_TIMEOUT_MS = 8_000;
