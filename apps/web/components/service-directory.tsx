@@ -45,31 +45,40 @@ export function ServiceDirectory({ rows, hours }: { rows: DirectoryRow[]; hours:
         })}
       </div>
 
-      <ul className="directory">
-        {shown.map((row) => (
-          <li key={row.id}>
-            <Link href={`/services/${row.id}?hours=${hours}`}>
-              <span className="directory-name">
-                <strong>{row.name}</strong>
-                <span>
-                  {row.type}, {row.target}
+      <div className="directory">
+        <p className="directory-head" aria-hidden>
+          <span>Servicio</span>
+          <span>Estado</span>
+          <span>Latencia</span>
+          <span>Correctas</span>
+          <span>Ahora</span>
+        </p>
+        <ul>
+          {shown.map((row) => (
+            <li key={row.id}>
+              <Link href={`/services/${row.id}?hours=${hours}`}>
+                <span className="directory-name">
+                  <strong>{row.name}</strong>
+                  <span>
+                    {row.type}, {row.target}
+                  </span>
                 </span>
-              </span>
-              <StateMark state={row.state} />
-              <Sparkline
-                buckets={row.buckets}
-                label={`Latencia en la ventana. Disponibilidad: ${formatUptime(row.uptime)}`}
-              />
-              <span className="directory-number" title="Disponibilidad en la ventana">
-                {formatUptime(row.uptime)}
-              </span>
-              <span className="directory-number is-latency" title="Última latencia">
-                {formatLatency(row.latency)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <StateMark state={row.state} />
+                <Sparkline
+                  buckets={row.buckets}
+                  label={`Latencia en la ventana. Disponibilidad: ${formatUptime(row.uptime)}`}
+                />
+                <span className="directory-number" title="Disponibilidad en la ventana">
+                  {formatUptime(row.uptime)}
+                </span>
+                <span className="directory-number is-latency" title="Última latencia">
+                  {formatLatency(row.latency)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
     </>
   );
 }

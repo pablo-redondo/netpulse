@@ -31,6 +31,15 @@ export function stateOf(
 }
 
 /** Peor estado del conjunto: un caído manda sobre un inestable. */
+/** Lo que necesita atención, primero. */
+export const SEVERITY: Record<ServiceState, number> = {
+  down: 0,
+  unstable: 1,
+  slow: 2,
+  unknown: 3,
+  up: 4,
+};
+
 export function worstState(states: ServiceState[]): ServiceState {
   if (states.includes('down')) return 'down';
   if (states.includes('unstable')) return 'unstable';

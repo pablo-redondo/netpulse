@@ -18,6 +18,8 @@ API se duerme tras 15 minutos sin visitas, así que la primera carga puede tarda
 |---|---|
 | ![La red dibujada como un armario cableado](docs/capturas/topologia.webp) | ![Latencia de un servicio frente a lo que es normal en él](docs/capturas/servicio.webp) |
 
+![Página de estado con una caída en curso](docs/capturas/estado.webp)
+
 El diseño completo, con las decisiones y por qué se tomaron, está en
 [`DESIGN.md`](./DESIGN.md).
 
@@ -413,15 +415,22 @@ endpoint **no acepta datos del cliente**: siembra el catálogo fijo de
 
 ## Sobre el panel
 
-El panel tiene cinco pantallas: el listado de servicios, el detalle de cada
-uno, la topología, las sondas y una página de estado (`/status`) pensada para compartir,
-cuya cabecera cambia a ámbar o rojo según cómo estén las cosas.
+El panel tiene seis pantallas: el listado de servicios, el detalle de cada
+uno, la topología, las sondas, el informe de cada caída y una página de estado
+(`/status`) pensada para compartir, cuya cabecera cambia a ámbar o rojo según
+cómo estén las cosas. En las listas, lo que falla sale siempre primero.
 
 Lo primero que se ve es el frontal de un switch, con un puerto RJ45 por servicio
 agrupados por protocolo. Con el cable puesto, responde; con el puerto vacío y el
 LED en rojo, está caído. El LED de la derecha parpadea como el de actividad de un
 switch real, y más despacio cuanta más latencia tiene el servicio. Al señalar un
-puerto, o llegar con el tabulador, la pantalla enseña sus datos.
+puerto, o llegar con el tabulador, la pantalla enseña sus datos. Si tanto
+parpadeo molesta, debajo hay un botón para parar los LED, y el navegador se
+acuerda.
+
+Más abajo, "Qué pasa en cada ronda" cuenta en cuatro pasos el camino de una
+comprobación, desde que se mide hasta que sale el aviso. Está para que quien
+llega sin haber leído este README entienda qué está mirando.
 
 Los huecos también se dibujan. En el plan gratuito de Render el backend se
 duerme cuando no entra nadie, así que hay horas sin una sola medición. Unir
@@ -434,11 +443,36 @@ recibe en esa comprobación, distinto para cada protocolo. Si la última falló,
 enseña el error de verdad y no los pasos que no llegaron a ocurrir.
 
 La topología es un rack: el router arriba y un switch por VLAN, cada uno con su
-latiguillo de un color. En móvil los switches van uno debajo de otro.
+latiguillo de un color. Cada switch lleva su pantallita, con cuántos servicios
+responden y la latencia mediana. En tableta y móvil van uno debajo de otro.
 
 El botón "Descargar histórico en CSV" baja el histórico por horas del rango
 elegido. Como la URL del backend no se expone al navegador, lo sirve un route
 handler de Next.js que hace de proxy.
+
+### En el móvil y en un monitor grande
+
+He repasado todas las pantallas en once anchos, de 320 a 1920 píxeles, en claro y
+en oscuro. Ninguna se desplaza de lado, y en cada tamaño cambia lo que hace falta:
+
+- **El listado** pasa de cinco columnas con cabecera a filas de dos líneas. Lo
+  decide el hueco que tiene la lista, no el ancho de la ventana (es una
+  *container query*).
+- **Las tablas** de sondas y de comprobaciones se convierten en fichas, con el
+  nombre de cada dato al lado donde hace falta. Antes se cortaban por la
+  derecha.
+- **El switch** enseña todos los puertos en dos filas desde 768 píxeles. En el
+  móvil van de cuatro en cuatro, para poder acertar con el dedo.
+- **En pantallas anchas** el contenido se estira hasta 1664 píxeles, pero los
+  párrafos no: una línea larguísima no hay quien la lea.
+
+Al cambiar de página el contenido se funde y la cabecera se queda quieta (*view
+transitions*). El cable de "Qué pasa en cada ronda" se va tendiendo según bajas,
+solo con CSS; si el navegador no sabe hacerlo, aparece ya puesto.
+
+Para contrastar estas decisiones usé las guías de
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance), del
+equipo de Chrome.
 
 ### El aspecto
 

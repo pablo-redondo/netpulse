@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { LedToggle } from '@/components/led-toggle';
 import { Port } from '@/components/port';
 import { stateLabel } from '@/components/state-mark';
 import { formatLatency, formatUptime, shortName, type ServiceState } from '@/lib/format';
@@ -87,8 +88,11 @@ export function SwitchPanel({
         </div>
       </div>
       <figcaption>
-        Cada puerto es un servicio: con el cable puesto, responde; vacío y en rojo, está caído. El
-        LED de la derecha parpadea más despacio cuanto mayor es la latencia.
+        <p>
+          Cada puerto es un servicio: con el cable puesto, responde; vacío y en rojo, está caído. El
+          LED de la derecha parpadea más despacio cuanto mayor es la latencia.
+        </p>
+        <LedToggle />
       </figcaption>
     </figure>
   );

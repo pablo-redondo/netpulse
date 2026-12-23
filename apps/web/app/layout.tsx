@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { IBM_Plex_Mono, Saira } from 'next/font/google';
+import { ViewTransition } from 'react';
 import './globals.css';
 import { NavLink } from '@/components/nav-link';
-import { SiteFooter } from '@/components/site-footer';
+import { REPO_URL, SiteFooter } from '@/components/site-footer';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Wordmark } from '@/components/wordmark';
 
@@ -23,7 +24,7 @@ const mono = IBM_Plex_Mono({
 });
 
 // Next la necesita para dar URLs absolutas a las imágenes de compartir.
-const SITE_URL = 'https://netpulse.pablo-redondo-costas.workers.dev';
+const SITE_URL = 'https://netpulse.pablo-redondo.dev';
 const DESCRIPTION =
   'Monitor de red que sondea 21 servicios públicos por HTTP, DNS, TCP, TLS y NTP y dibuja su latencia y sus caídas.';
 
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#0f3b45' };
 
-const THEME_INIT = `try{var t=localStorage.getItem('netpulse-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}`;
+const THEME_INIT = `try{var t=localStorage.getItem('netpulse-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;if(localStorage.getItem('netpulse-leds')==='off')document.documentElement.dataset.leds='off'}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   // suppressHydrationWarning: el script escribe data-theme antes de hidratar.
@@ -65,11 +66,22 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
               <NavLink href="/probes" label="Sondas" />
               <NavLink href="/status" label="Estado" />
             </nav>
-            <ThemeToggle />
+            <div className="header-tools">
+              <a href={REPO_URL} aria-label="Código en GitHub" className="icon-button">
+                <svg viewBox="0 0 16 16" aria-hidden className="icon-solid">
+                  <path d="M8 .2a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.5c-2.2.5-2.7-.9-2.7-.9-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.7 3.9.3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2Z" />
+                </svg>
+              </a>
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 
-        <main id="contenido">{children}</main>
+        <main id="contenido">
+          <ViewTransition>
+            <div className="page">{children}</div>
+          </ViewTransition>
+        </main>
 
         <SiteFooter />
       </body>
