@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Un puerto de red partido por el pulso que lo atraviesa -->
+  <clipPath id="m"><rect width="64" height="64" rx="14"/></clipPath>
+  <g clip-path="url(#m)">
+    <path fill="#0f3b45" d="M0 0h64v64H0z"/>
+    <path fill="#f1f7f6" stroke="#f1f7f6" stroke-width="3" stroke-linejoin="round" d="M9.5 10.5H54.5V42.5H44.5V53.5H19.5V42.5H9.5Z"/><g fill="none" stroke-linejoin="round"><path stroke="#0f3b45" stroke-width="12" d="M0 27H20L27 15 36 40 43 27H64"/><path stroke="#45d694" stroke-width="5" d="M0 27H20L27 15 36 40 43 27H64"/></g>
+  </g>
+</svg>
