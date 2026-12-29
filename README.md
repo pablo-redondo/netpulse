@@ -300,6 +300,20 @@ de lo que decide el consenso
 (ver "Incidentes y alertas" más arriba). Un incidente sin `resolvedAt` es uno
 que sigue abierto ahora mismo.
 
+## Cómo lo hice
+
+Dirigiendo a una IA, Claude, que por eso figura como coautor en los commits.
+
+- **Lo que decidí yo.** Qué tenía que distinguir el panel: un DNS que no resuelve, un puerto
+  que no conecta y un certificado que caduca son averías distintas, y eso lo sé de trabajar en
+  soporte de redes. También medir con TCP en vez de ping, que una sola sonda no baste para dar
+  algo por caído y que cada servicio se compare con su propio histórico.
+- **Lo que hizo la IA.** Proponer soluciones y escribir la mayor parte del código.
+- **Cómo lo comprobé.** Reviso cada cambio: si no entiendo por qué está una línea, no se sube.
+  Además están los [tests](#tests), que corren en cada push, y los fallos que salieron con el
+  panel en marcha: Gmail aparecía siempre caído, y era Render, que bloquea ese puerto en su
+  plan gratuito.
+
 ## Ponerlo en marcha en local
 
 Hace falta Node 20 o superior, pnpm 10 y Docker para levantar el Postgres.
